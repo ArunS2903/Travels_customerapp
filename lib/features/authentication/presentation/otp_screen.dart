@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -12,6 +11,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/feedback.dart';
+import '../../../shared/widgets/otp_input.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../models/auth_session.dart';
 import '../providers/auth_controller.dart';
@@ -81,11 +81,22 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   int _resendIn = 0;
   int _expiresIn = 0;
 
+  /// The live challenge.
+  ///
+  /// Held in state rather than read from `widget.args`, because a resend
+  /// replaces it: the server retires every older code for the destination the
+  /// moment it mints a new one, so after a resend the original challenge
+  /// describes a code that no longer verifies. Rendering from `widget.args`
+  /// would keep showing that dead code in the development banner.
+  late OtpChallenge _challenge;
+
   bool _isVerifying = false;
   bool _isResending = false;
   String? _error;
 
-  int get _codeLength => ref.read(serverCapabilitiesProvider).maybeWhen(
+  int get _codeLength => ref
+      .read(serverCapabilitiesProvider)
+      .maybeWhen(
         data: (capabilities) => capabilities.otpLength,
         orElse: () => 6,
       );
@@ -93,16 +104,35 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   @override
   void initState() {
     super.initState();
+    _challenge = widget.args.challenge;
     _startTimers(
-      resendIn: widget.args.challenge.resendInSeconds,
-      expiresIn: widget.args.challenge.expiresInSeconds,
+      resendIn: _challenge.resendInSeconds,
+      expiresIn: _challenge.expiresInSeconds,
     );
 
+    // A mocked server discloses the code, so fill it in rather than making the
+    // developer copy six digits off the banner above the field. The field stays
+    // editable and `Clear` empties it, so entering a code by hand still works.
+    if (_challenge.isDevelopmentCode) _controller.text = _challenge.devOtp!;
+
+    // The development banner's action label reflects whether the field still
+    // holds the disclosed code, and the field can be edited from the keyboard
+    // without this screen rebuilding otherwise.
+    _controller.addListener(_onCodeChanged);
+
     // Autofocus after the route transition settles, so the keyboard animates
-    // in rather than fighting the page transition.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focusNode.requestFocus();
-    });
+    // in rather than fighting the page transition. Skipped when the code is
+    // already filled in: raising the keyboard over the Verify button there
+    // just buries the thing they came to tap.
+    if (!_challenge.isDevelopmentCode) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focusNode.requestFocus();
+      });
+    }
+  }
+
+  void _onCodeChanged() {
+    if (mounted) setState(() {});
   }
 
   void _startTimers({required int resendIn, required int expiresIn}) {
@@ -132,6 +162,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   @override
   void dispose() {
     _ticker?.cancel();
+    _controller.removeListener(_onCodeChanged);
     _controller.dispose();
     _focusNode.dispose();
     super.dispose();
@@ -185,10 +216,9 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   }
 
   Future<void> _completeLogin(String code) async {
-    await ref.read(authControllerProvider.notifier).loginWithOtp(
-          identifier: widget.args.identifier,
-          code: code,
-        );
+    await ref
+        .read(authControllerProvider.notifier)
+        .loginWithOtp(identifier: widget.args.identifier, code: code);
     // The router redirect handles navigation on success.
   }
 
@@ -199,13 +229,17 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       return;
     }
 
-    final verification = await ref.read(authRepositoryProvider).verifyOtp(
+    final verification = await ref
+        .read(authRepositoryProvider)
+        .verifyOtp(
           identifier: widget.args.identifier,
           purpose: OtpPurpose.register,
           code: code,
         );
 
-    await ref.read(authControllerProvider.notifier).registerWithPhone(
+    await ref
+        .read(authControllerProvider.notifier)
+        .registerWithPhone(
           fullName: draft.fullName,
           phone: draft.phone,
           email: draft.email,
@@ -214,12 +248,17 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
         );
 
     if (mounted) {
-      AppFeedback.showSuccess(context, 'Welcome aboard. Your account is ready.');
+      AppFeedback.showSuccess(
+        context,
+        'Welcome aboard. Your account is ready.',
+      );
     }
   }
 
   Future<void> _continueToPasswordReset(String code) async {
-    final verification = await ref.read(authRepositoryProvider).verifyOtp(
+    final verification = await ref
+        .read(authRepositoryProvider)
+        .verifyOtp(
           identifier: widget.args.identifier,
           purpose: OtpPurpose.resetPassword,
           code: code,
@@ -237,7 +276,9 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   }
 
   Future<void> _returnVerificationToken(String code) async {
-    final verification = await ref.read(authRepositoryProvider).verifyOtp(
+    final verification = await ref
+        .read(authRepositoryProvider)
+        .verifyOtp(
           identifier: widget.args.identifier,
           purpose: widget.args.purpose,
           code: code,
@@ -255,7 +296,9 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     });
 
     try {
-      final challenge = await ref.read(authRepositoryProvider).sendOtp(
+      final challenge = await ref
+          .read(authRepositoryProvider)
+          .sendOtp(
             identifier: widget.args.identifier,
             purpose: widget.args.purpose,
             // A registration resend has to carry the address again: there is
@@ -263,14 +306,26 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
             deliveryEmail: widget.args.registrationDraft?.email,
           );
 
+      // Guarded before any setState: the request is awaited, so this screen
+      // may have been popped while it was in flight.
+      if (!mounted) return;
+
+      // Adopt the new challenge: the code it carries is now the only one the
+      // server will accept, and the banner reads from this.
+      setState(() => _challenge = challenge);
+
       _controller.clear();
       _startTimers(
         resendIn: challenge.resendInSeconds,
         expiresIn: challenge.expiresInSeconds,
       );
 
-      if (!mounted) return;
-      _focusNode.requestFocus();
+      if (challenge.isDevelopmentCode) {
+        // Re-fill, for the same reason as on first open.
+        _controller.text = challenge.devOtp!;
+      } else {
+        _focusNode.requestFocus();
+      }
 
       AppFeedback.showSuccess(
         context,
@@ -317,7 +372,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                   // The icon follows where the code actually went, not what
                   // the customer typed. A message bubble beside "check your
                   // email" is a small lie that costs a support call.
-                  args.challenge.wasEmailed ||
+                  _challenge.wasEmailed ||
                           args.purpose == OtpPurpose.verifyEmail
                       ? Icons.mark_email_unread_outlined
                       : Icons.sms_outlined,
@@ -326,7 +381,10 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                 ),
               ),
               const SizedBox(height: AppSpacing.xl),
-              Text('Enter the $_codeLength-digit code', style: theme.textTheme.titleLarge),
+              Text(
+                'Enter the $_codeLength-digit code',
+                style: theme.textTheme.titleLarge,
+              ),
               const SizedBox(height: AppSpacing.sm),
               Text.rich(
                 TextSpan(
@@ -334,10 +392,18 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                   children: [
-                    const TextSpan(text: 'We emailed it to '),
                     TextSpan(
-                      text: args.challenge.deliveredTo ??
-                          args.challenge.maskedDestination,
+                      // The verb has to follow the real transport. Saying
+                      // "emailed" about a text (or the reverse) sends the
+                      // customer to the wrong app to look for the code.
+                      text: _challenge.wasEmailed
+                          ? 'We emailed it to '
+                          : 'We sent it by SMS to ',
+                    ),
+                    TextSpan(
+                      text:
+                          _challenge.deliveredTo ??
+                          _challenge.maskedDestination,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     const TextSpan(text: '.'),
@@ -345,13 +411,13 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                 ),
               ),
 
-              if (args.challenge.wasEmailed) ...[
+              if (_challenge.wasEmailed) ...[
                 const SizedBox(height: AppSpacing.sm),
                 Text(
                   // Said plainly because the customer typed a phone number and
                   // is, by default, watching their messages.
                   'This is the email address registered against '
-                  '${args.challenge.maskedDestination}. Check your spam folder '
+                  '${_challenge.maskedDestination}. Check your spam folder '
                   'if it has not arrived.',
                   style: theme.textTheme.bodySmall,
                 ),
@@ -362,23 +428,32 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
               // Development affordance: the backend only returns `devOtp` when
               // its SMS provider is mocked and it is not in production. Without
               // this, the OTP flow would be untestable without an SMS gateway.
-              if (args.challenge.isDevelopmentCode) ...[
+              if (_challenge.isDevelopmentCode) ...[
                 AppBanner(
                   icon: Icons.construction_rounded,
                   accent: AppColors.warning,
                   message:
-                      'Development mode: delivery is mocked on the server, so the code is '
-                      'shown here instead of being sent. Code: ${args.challenge.devOtp}',
-                  actionLabel: 'Fill it in',
+                      'Developer Mode: delivery is mocked on the server, so the code is '
+                      'shown here instead of being sent. Temporary code: ${_challenge.devOtp}',
+                  // The code is filled in already, so the action is the way
+                  // back out of that: empty the field and type one by hand.
+                  actionLabel: _controller.text == _challenge.devOtp
+                      ? 'Clear and type it myself'
+                      : 'Fill it in',
                   onAction: () {
-                    _controller.text = args.challenge.devOtp!;
+                    if (_controller.text == _challenge.devOtp) {
+                      _controller.clear();
+                      _focusNode.requestFocus();
+                    } else {
+                      _controller.text = _challenge.devOtp!;
+                    }
                     setState(() => _error = null);
                   },
                 ),
                 const SizedBox(height: AppSpacing.xl),
               ],
 
-              _OtpInput(
+              OtpInput(
                 controller: _controller,
                 focusNode: _focusNode,
                 length: _codeLength,
@@ -396,7 +471,11 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                 const SizedBox(height: AppSpacing.md),
                 Row(
                   children: [
-                    Icon(Icons.error_outline_rounded, size: 16, color: theme.colorScheme.error),
+                    Icon(
+                      Icons.error_outline_rounded,
+                      size: 16,
+                      color: theme.colorScheme.error,
+                    ),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
@@ -420,14 +499,20 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
               else
                 Text(
                   'This code has expired. Request a new one.',
-                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
                 ),
 
               const SizedBox(height: AppSpacing.xxl),
 
               // Always enabled: `_submit` validates the length and explains
               // what is missing, which beats a dead button with no reason.
-              PrimaryButton(label: 'Verify', isLoading: isBusy, onPressed: _submit),
+              PrimaryButton(
+                label: 'Verify',
+                isLoading: isBusy,
+                onPressed: _submit,
+              ),
 
               const SizedBox(height: AppSpacing.md),
 
@@ -443,7 +528,9 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                             ? const SizedBox(
                                 height: 15,
                                 width: 15,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             : const Icon(Icons.refresh_rounded, size: 18),
                         label: Text(_isResending ? 'Sending' : 'Resend code'),
@@ -453,114 +540,6 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Segmented code entry.
-///
-/// A single hidden [TextField] drives the boxes rather than one field per
-/// digit. That means SMS autofill, paste and the backspace key all behave the
-/// way the platform expects, which per-digit fields famously break.
-class _OtpInput extends StatefulWidget {
-  const _OtpInput({
-    required this.controller,
-    required this.focusNode,
-    required this.length,
-    required this.onChanged,
-    this.hasError = false,
-    this.enabled = true,
-  });
-
-  final TextEditingController controller;
-  final FocusNode focusNode;
-  final int length;
-  final ValueChanged<String> onChanged;
-  final bool hasError;
-  final bool enabled;
-
-  @override
-  State<_OtpInput> createState() => _OtpInputState();
-}
-
-class _OtpInputState extends State<_OtpInput> {
-  @override
-  void initState() {
-    super.initState();
-    widget.controller.addListener(_onTextChanged);
-  }
-
-  @override
-  void dispose() {
-    widget.controller.removeListener(_onTextChanged);
-    super.dispose();
-  }
-
-  void _onTextChanged() {
-    if (mounted) setState(() {});
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final value = widget.controller.text;
-
-    return Stack(
-      children: [
-        // The real input, invisible but focusable and fully functional.
-        Opacity(
-          opacity: 0,
-          child: TextField(
-            controller: widget.controller,
-            focusNode: widget.focusNode,
-            enabled: widget.enabled,
-            keyboardType: TextInputType.number,
-            autofillHints: const [AutofillHints.oneTimeCode],
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(widget.length),
-            ],
-            onChanged: widget.onChanged,
-          ),
-        ),
-        GestureDetector(
-          onTap: widget.enabled ? widget.focusNode.requestFocus : null,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: List.generate(widget.length, (index) {
-              final hasDigit = index < value.length;
-              final isNext = index == value.length && widget.focusNode.hasFocus;
-
-              return Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(right: index == widget.length - 1 ? 0 : AppSpacing.sm),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    height: 60,
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surface,
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      border: Border.all(
-                        color: widget.hasError
-                            ? theme.colorScheme.error
-                            : isNext
-                                ? AppColors.brand
-                                : theme.colorScheme.outline,
-                        width: isNext || widget.hasError ? 1.8 : 1,
-                      ),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      hasDigit ? value[index] : '',
-                      style: theme.textTheme.headlineSmall,
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ),
-        ),
-      ],
     );
   }
 }

@@ -61,6 +61,67 @@ class AppColors {
     stops: brandGradientStops,
   );
 
+  /// Primary CTA sweep (orange -> red -> magenta -> purple), used on prominent
+  /// action buttons like "Find Available Vehicles ->".
+  static const LinearGradient ctaGradient = LinearGradient(
+    colors: [
+      Color(0xFFFF5E3A),
+      Color(0xFFFA1F32),
+      Color(0xFFE63199),
+      Color(0xFFAB3AD6),
+    ],
+    stops: [0.0, 0.34, 0.72, 1.0],
+    begin: Alignment.centerLeft,
+    end: Alignment.centerRight,
+  );
+
+  /// Selected quick-date pill gradient (coral-red to hot pink).
+  static const LinearGradient chipSelectedGradient = LinearGradient(
+    colors: [Color(0xFFFF463B), Color(0xFFE91E78)],
+    begin: Alignment.centerLeft,
+    end: Alignment.centerRight,
+  );
+
+  /// Hero promo banner gradients.
+  static const LinearGradient heroBannerGradientDark = LinearGradient(
+    colors: [Color(0xFF33114A), Color(0xFF8C1457), Color(0xFFE6194C)],
+    stops: [0.0, 0.52, 1.0],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
+  static const LinearGradient heroBannerGradientLight = LinearGradient(
+    colors: [Color(0xFF511B87), Color(0xFFB3145C), Color(0xFFF01E4F)],
+    stops: [0.0, 0.52, 1.0],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
+  /// Safety banner gradients.
+  static const LinearGradient safetyBannerGradientDark = LinearGradient(
+    colors: [Color(0xFF2E1E63), Color(0xFF6B21A8), Color(0xFF8B2FC9)],
+    stops: [0.0, 0.6, 1.0],
+    begin: Alignment.centerLeft,
+    end: Alignment.centerRight,
+  );
+
+  static const LinearGradient safetyBannerGradientLight = LinearGradient(
+    colors: [Color(0xFF4338CA), Color(0xFF7C3AED), Color(0xFF9333EA)],
+    stops: [0.0, 0.6, 1.0],
+    begin: Alignment.centerLeft,
+    end: Alignment.centerRight,
+  );
+
+  // --- Vibrant feature accents ---------------------------------------------
+
+  static const Color accentPink = Color(0xFFF33685);
+  static const Color accentPinkTextLight = Color(0xFFD81B60);
+  static const Color accentBlue = Color(0xFF3B82F6);
+  static const Color accentPurple = Color(0xFFA855F7);
+  static const Color accentGreen = Color(0xFF10B981);
+  static const Color accentAmber = Color(0xFFF59E0B);
+  static const Color goldHighlight = Color(0xFFFFD54F);
+
   // --- The interface ramp ---------------------------------------------------
 
   /// Hue 352: the logo's red (355) pulled a little toward its pink (335), so
@@ -100,23 +161,23 @@ class AppColors {
 
   // --- Light scheme ---------------------------------------------------------
 
-  static const Color lightBackground = Color(0xFFF8F7FA);
+  static const Color lightBackground = Color(0xFFF6F5FA);
   static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightSurfaceAlt = Color(0xFFF3F1F6);
-  static const Color lightBorder = Color(0xFFE6E3EC);
-  static const Color lightTextPrimary = Color(0xFF14181F);
-  static const Color lightTextSecondary = Color(0xFF5B6475);
-  static const Color lightTextTertiary = Color(0xFF8A93A3);
+  static const Color lightSurfaceAlt = Color(0xFFF1EFF7);
+  static const Color lightBorder = Color(0xFFE4E0EE);
+  static const Color lightTextPrimary = Color(0xFF14121D);
+  static const Color lightTextSecondary = Color(0xFF5D576E);
+  static const Color lightTextTertiary = Color(0xFF8C859E);
 
   // --- Dark scheme ----------------------------------------------------------
 
-  static const Color darkBackground = Color(0xFF100E14);
-  static const Color darkSurface = Color(0xFF1A171F);
-  static const Color darkSurfaceAlt = Color(0xFF241F2B);
-  static const Color darkBorder = Color(0xFF342D3C);
-  static const Color darkTextPrimary = Color(0xFFF4F2F8);
-  static const Color darkTextSecondary = Color(0xFFADA6B8);
-  static const Color darkTextTertiary = Color(0xFF7A7386);
+  static const Color darkBackground = Color(0xFF0A090F);
+  static const Color darkSurface = Color(0xFF15121C);
+  static const Color darkSurfaceAlt = Color(0xFF1E1A28);
+  static const Color darkBorder = Color(0xFF2B2538);
+  static const Color darkTextPrimary = Color(0xFFF6F4FA);
+  static const Color darkTextSecondary = Color(0xFFA7A0B5);
+  static const Color darkTextTertiary = Color(0xFF736C82);
 
   // --- Semantic -------------------------------------------------------------
 

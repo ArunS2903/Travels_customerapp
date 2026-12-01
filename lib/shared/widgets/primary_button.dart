@@ -93,7 +93,7 @@ class PrimaryButton extends StatelessWidget {
     final decorated = showsGradient
         ? Ink(
             decoration: BoxDecoration(
-              gradient: AppColors.brandGradient,
+              gradient: AppColors.ctaGradient,
               borderRadius: shape,
             ),
             child: button,

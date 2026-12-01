@@ -4,6 +4,102 @@ import 'package:flutter/services.dart';
 import 'app_colors.dart';
 import 'app_spacing.dart';
 
+/// Semantic theme tokens that vary between Dark and Light mode beyond what
+/// Material's [ColorScheme] models (gradients, nav pill highlights, accent
+/// tints).
+@immutable
+class AppThemeColors extends ThemeExtension<AppThemeColors> {
+  const AppThemeColors({
+    required this.accentPink,
+    required this.navBarBackground,
+    required this.navActivePill,
+    required this.navActiveBorder,
+    required this.heroBannerGradient,
+    required this.safetyBannerGradient,
+    required this.cardElevationShadow,
+    required this.logoBadgeBackground,
+  });
+
+  final Color accentPink;
+  final Color navBarBackground;
+  final Color navActivePill;
+  final Color navActiveBorder;
+  final LinearGradient heroBannerGradient;
+  final LinearGradient safetyBannerGradient;
+  final Color cardElevationShadow;
+  final Color logoBadgeBackground;
+
+  static const AppThemeColors light = AppThemeColors(
+    accentPink: AppColors.accentPinkTextLight,
+    navBarBackground: Color(0xFFFFFFFF),
+    navActivePill: Color(0xFFFFEDF4),
+    navActiveBorder: Color(0xFFFBCFE0),
+    heroBannerGradient: AppColors.heroBannerGradientLight,
+    safetyBannerGradient: AppColors.safetyBannerGradientLight,
+    cardElevationShadow: Color(0x1214121D),
+    logoBadgeBackground: Color(0xFFFFFFFF),
+  );
+
+  static const AppThemeColors dark = AppThemeColors(
+    accentPink: Color(0xFFFF4D8D),
+    navBarBackground: Color(0xFF13101A),
+    navActivePill: Color(0xFF2B1626),
+    navActiveBorder: Color(0xFF6B2347),
+    heroBannerGradient: AppColors.heroBannerGradientDark,
+    safetyBannerGradient: AppColors.safetyBannerGradientDark,
+    cardElevationShadow: Color(0x40000000),
+    logoBadgeBackground: Color(0xFFFFFFFF),
+  );
+
+  @override
+  AppThemeColors copyWith({
+    Color? accentPink,
+    Color? navBarBackground,
+    Color? navActivePill,
+    Color? navActiveBorder,
+    LinearGradient? heroBannerGradient,
+    LinearGradient? safetyBannerGradient,
+    Color? cardElevationShadow,
+    Color? logoBadgeBackground,
+  }) {
+    return AppThemeColors(
+      accentPink: accentPink ?? this.accentPink,
+      navBarBackground: navBarBackground ?? this.navBarBackground,
+      navActivePill: navActivePill ?? this.navActivePill,
+      navActiveBorder: navActiveBorder ?? this.navActiveBorder,
+      heroBannerGradient: heroBannerGradient ?? this.heroBannerGradient,
+      safetyBannerGradient: safetyBannerGradient ?? this.safetyBannerGradient,
+      cardElevationShadow: cardElevationShadow ?? this.cardElevationShadow,
+      logoBadgeBackground: logoBadgeBackground ?? this.logoBadgeBackground,
+    );
+  }
+
+  @override
+  AppThemeColors lerp(ThemeExtension<AppThemeColors>? other, double t) {
+    if (other is! AppThemeColors) return this;
+    return AppThemeColors(
+      accentPink: Color.lerp(accentPink, other.accentPink, t)!,
+      navBarBackground: Color.lerp(navBarBackground, other.navBarBackground, t)!,
+      navActivePill: Color.lerp(navActivePill, other.navActivePill, t)!,
+      navActiveBorder: Color.lerp(navActiveBorder, other.navActiveBorder, t)!,
+      heroBannerGradient: t < 0.5 ? heroBannerGradient : other.heroBannerGradient,
+      safetyBannerGradient: t < 0.5 ? safetyBannerGradient : other.safetyBannerGradient,
+      cardElevationShadow:
+          Color.lerp(cardElevationShadow, other.cardElevationShadow, t)!,
+      logoBadgeBackground:
+          Color.lerp(logoBadgeBackground, other.logoBadgeBackground, t)!,
+    );
+  }
+}
+
+extension AppThemeExtension on BuildContext {
+  AppThemeColors get appColors =>
+      Theme.of(this).extension<AppThemeColors>() ??
+      (Theme.of(this).brightness == Brightness.dark
+          ? AppThemeColors.dark
+          : AppThemeColors.light);
+}
+
 /// Light and dark themes, built from the PP Travels & Cab palette.
 ///
 /// Everything visual is configured here rather than per-widget, so a screen can
@@ -106,6 +202,7 @@ class AppTheme {
       scaffoldBackgroundColor: background,
       canvasColor: background,
       textTheme: textTheme,
+      extensions: [isDark ? AppThemeColors.dark : AppThemeColors.light],
       // Material's default is a visible ripple on every tap; a subtler splash
       // suits a utility app where people tap the same button repeatedly.
       splashFactory: InkSparkle.splashFactory,

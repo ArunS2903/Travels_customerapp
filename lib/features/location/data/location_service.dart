@@ -29,7 +29,8 @@ class LocationException implements Exception {
   final String message;
 
   /// True when sending the customer to system settings is the fix.
-  bool get requiresSettings => failure == LocationFailure.permissionDeniedForever;
+  bool get requiresSettings =>
+      failure == LocationFailure.permissionDeniedForever;
 
   /// True when asking again might work.
   bool get isRetryable =>
@@ -139,7 +140,8 @@ class LocationService {
     );
 
     return Place(
-      address: address ??
+      address:
+          address ??
           'Current location (${position.latitude.toStringAsFixed(5)}, '
               '${position.longitude.toStringAsFixed(5)})',
       latitude: position.latitude,
@@ -179,11 +181,13 @@ class LocationService {
           latitude: location.latitude,
           longitude: location.longitude,
         );
-        results.add(Place(
-          address: address ?? query.trim(),
-          latitude: location.latitude,
-          longitude: location.longitude,
-        ));
+        results.add(
+          Place(
+            address: address ?? query.trim(),
+            latitude: location.latitude,
+            longitude: location.longitude,
+          ),
+        );
       }
       return results;
     } on Object {

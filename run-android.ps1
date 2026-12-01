@@ -28,7 +28,7 @@ Push-Location $appRoot
 try {
     $devicesJson = & $flutter devices --machine
     if ($LASTEXITCODE -ne 0) { throw 'Could not read Flutter devices. Run flutter doctor -v for Android SDK setup.' }
-    $devices = @($devicesJson | ConvertFrom-Json)
+    $devices = @(ConvertFrom-Json -InputObject ($devicesJson -join [Environment]::NewLine))
     $androidDevices = @($devices | Where-Object { $_.targetPlatform -like 'android-*' })
 
     if ($androidDevices.Count -eq 0) {

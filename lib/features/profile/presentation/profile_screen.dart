@@ -11,6 +11,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/section_card.dart';
 import '../../../shared/widgets/state_views.dart';
+import '../../../shared/widgets/theme_mode_selector.dart';
 import '../../authentication/providers/auth_controller.dart';
 
 /// The account hub.
@@ -185,6 +186,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
             ],
 
+            const SizedBox(height: AppSpacing.lg),
+
+            // --- Appearance -------------------------------------------------
+            Padding(
+              padding: const EdgeInsets.only(left: AppSpacing.xs, bottom: AppSpacing.sm),
+              child: Text('Appearance', style: theme.textTheme.labelMedium),
+            ),
+            const ThemeModeSelector(),
             const SizedBox(height: AppSpacing.lg),
 
             // --- Account ----------------------------------------------------

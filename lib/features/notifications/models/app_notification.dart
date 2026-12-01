@@ -103,7 +103,7 @@ class AppNotification {
         return AppColors.success;
       case 'account':
       default:
-        return AppColors.inkMuted;
+        return AppColors.accentPurple;
     }
   }
 }

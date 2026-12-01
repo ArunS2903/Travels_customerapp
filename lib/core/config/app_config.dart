@@ -132,17 +132,31 @@ class AppConfig {
       firebaseAppId.isNotEmpty &&
       firebaseMessagingSenderId.isNotEmpty;
 
-  /// Shows network logs and the development OTP banner. Off in release builds
-  /// regardless of what is passed in.
+  /// Shows network logs. Off in release builds regardless of what is passed in.
   static const bool _debugLoggingRequested = bool.fromEnvironment(
     'DEBUG_LOGGING',
     defaultValue: true,
   );
 
-  static bool get debugLogging {
-    const inRelease = bool.fromEnvironment('dart.vm.product');
-    return _debugLoggingRequested && !inRelease;
-  }
+  /// True when this binary was compiled in release mode (`flutter build`,
+  /// `flutter run --release`), as opposed to debug or profile.
+  static const bool isReleaseBuild = bool.fromEnvironment('dart.vm.product');
+
+  static bool get debugLogging => _debugLoggingRequested && !isReleaseBuild;
+
+  /// Whether this build may display a one-time code the server handed back in
+  /// its response, in the Developer Mode banner on the OTP screen.
+  ///
+  /// There are two independent gates on that code and this is the client half.
+  /// The server only sends `devOtp` when its delivery provider is mocked and it
+  /// is not in production; this constant means a release binary ignores the
+  /// field even if some misconfigured server does send it. Either gate alone is
+  /// enough, which is the point - a shipped app cannot be talked into showing a
+  /// live code by a server that is wrong about itself.
+  ///
+  /// A `const` rather than a getter, so the compiler can see it is false in a
+  /// release build and tree-shake the banner out of the binary entirely.
+  static const bool showDevelopmentOtp = !isReleaseBuild;
 
   /// Per-attempt network timeouts.
   ///

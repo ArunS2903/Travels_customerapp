@@ -20,12 +20,18 @@ class PrefsStore {
   static const _onboardingSeenKey = 'onboarding.seen';
   static const _recentDestinationsKey = 'home.recent_destinations';
   static const _lastPaymentMethodKey = 'booking.last_payment_method';
+  static const _themeModeKey = 'app.theme_mode';
 
   static const int maxRecentDestinations = 8;
 
   bool get hasSeenOnboarding => _prefs.getBool(_onboardingSeenKey) ?? false;
 
   Future<void> setOnboardingSeen() => _prefs.setBool(_onboardingSeenKey, true);
+
+  /// Stored theme preference: `'system'`, `'light'`, or `'dark'`.
+  String get themeMode => _prefs.getString(_themeModeKey) ?? 'system';
+
+  Future<void> setThemeMode(String mode) => _prefs.setString(_themeModeKey, mode);
 
   /// Remembered so the confirmation screen defaults to what they chose last.
   String? get lastPaymentMethod => _prefs.getString(_lastPaymentMethodKey);

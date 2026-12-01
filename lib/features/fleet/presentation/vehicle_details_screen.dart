@@ -8,12 +8,14 @@ import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../shared/models/place.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/section_card.dart';
 import '../../../shared/widgets/state_views.dart';
 import '../../../shared/widgets/status_chip.dart';
 import '../../booking_confirmation/providers/booking_draft_controller.dart';
+import '../../location/presentation/place_search_screen.dart';
 import '../models/fleet_vehicle.dart';
 import '../providers/fleet_providers.dart';
 import '../providers/vehicle_cache.dart';
@@ -58,7 +60,7 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
   /// out now - with the dates still on screen - is far better than on the
   /// confirmation screen with a payment method already chosen.
   Future<void> _selectVehicle(FleetVehicle vehicle) async {
-    final draft = ref.read(bookingDraftProvider);
+    var draft = ref.read(bookingDraftProvider);
     final period = draft.period;
 
     if (period == null) {
@@ -69,12 +71,28 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
       return;
     }
 
-    if (!draft.hasRoute) {
-      AppFeedback.showInfo(
-        context,
-        'Set your pickup and drop locations on the home screen before booking.',
+    if (draft.pickup == null) {
+      final pickedPickup = await context.push<Place>(
+        AppRoutes.placeSearch,
+        extra: const PlaceSearchArgs(target: PlaceSearchTarget.pickup),
       );
-      return;
+      if (!mounted || pickedPickup == null) return;
+      ref.read(bookingDraftProvider.notifier).setPickup(pickedPickup);
+      draft = ref.read(bookingDraftProvider);
+    }
+
+    if (draft.destination == null) {
+      final pickedDestination = await context.push<Place>(
+        AppRoutes.placeSearch,
+        extra: PlaceSearchArgs(
+          target: PlaceSearchTarget.destination,
+          nearLatitude: draft.pickup?.latitude,
+          nearLongitude: draft.pickup?.longitude,
+        ),
+      );
+      if (!mounted || pickedDestination == null) return;
+      ref.read(bookingDraftProvider.notifier).setDestination(pickedDestination);
+      draft = ref.read(bookingDraftProvider);
     }
 
     if (!draft.isReadyToSearch) {

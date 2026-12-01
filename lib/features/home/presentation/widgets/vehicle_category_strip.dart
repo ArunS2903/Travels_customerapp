@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../shared/widgets/state_views.dart';
 import '../../../vehicle_selection/models/vehicle_estimate.dart';
@@ -113,13 +113,13 @@ class _CategoryCard extends StatelessWidget {
                 height: 34,
                 width: 34,
                 decoration: BoxDecoration(
-                  color: AppColors.brand.withValues(alpha: 0.18),
+                  color: context.appColors.accentPink.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: Icon(
                   vehicleIconFor(vehicle),
                   size: 19,
-                  color: AppColors.brand,
+                  color: context.appColors.accentPink,
                 ),
               ),
               const Spacer(),

@@ -7,6 +7,7 @@ import 'core/config/app_config.dart';
 import 'core/routing/app_router.dart';
 import 'core/routing/app_routes.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_controller.dart';
 import 'features/authentication/providers/auth_controller.dart';
 import 'features/booking_details/providers/booking_detail_providers.dart';
 import 'features/location/presentation/location_permission_gate.dart';
@@ -80,6 +81,7 @@ class _CustomerAppState extends ConsumerState<CustomerApp> {
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
+    final themeMode = ref.watch(themeModeProvider);
 
     // Opening and closing the socket is a side effect of the session, not of
     // any one screen, so it is driven from here.
@@ -99,7 +101,7 @@ class _CustomerAppState extends ConsumerState<CustomerApp> {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system,
+      themeMode: themeMode,
       routerConfig: router,
       builder: (context, child) {
         // Cap text scaling. Beyond ~1.3 the fare breakdown and map panel start

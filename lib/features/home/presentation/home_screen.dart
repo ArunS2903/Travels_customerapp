@@ -2,17 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/config/app_config.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/models/place.dart';
-import '../../../shared/widgets/app_logo.dart';
-import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/feedback.dart';
-import '../../../shared/widgets/primary_button.dart';
+import '../../../shared/widgets/theme_mode_selector.dart';
 import '../../authentication/models/customer.dart';
 import '../../authentication/providers/auth_controller.dart';
 import '../../booking_confirmation/providers/booking_draft_controller.dart';
@@ -20,22 +18,20 @@ import '../../location/data/location_service.dart';
 import '../../location/presentation/place_search_screen.dart';
 import '../../location/providers/location_providers.dart';
 import '../../notifications/providers/notification_providers.dart';
-import '../../fleet/presentation/available_vehicles_screen.dart';
 import '../../vehicle_selection/providers/vehicle_providers.dart';
 import 'widgets/booking_information_card.dart';
-import 'widgets/home_map_preview.dart';
+import 'widgets/home_bottom_nav.dart';
+import 'widgets/home_header.dart';
+import 'widgets/location_selector_bar.dart';
+import 'widgets/promo_banner_carousel.dart';
+import 'widgets/quick_actions_row.dart';
+import 'widgets/recent_destinations_section.dart';
+import 'widgets/safety_banner.dart';
 import 'widgets/vehicle_category_strip.dart';
 
-/// The home screen: where the customer sets a booking up.
-///
-/// The order of the sections is the order the flow depends on them. The dates
-/// come first, because which vehicles exist at all is a function of them - the
-/// fleet is held day by day against other bookings - so asking for a vehicle
-/// before a date would mean offering cars that cannot be had.
-///
-/// The pickup is seeded from the device location on first load, so in the
-/// common case the only things to do are pick a date and tap "Where to?".
-/// Everything else - saved places, recents - is a shortcut past that.
+/// The home screen: greeting header, promo banner carousel, pickup location bar,
+/// quick booking card, quick actions, recent destinations, safety banner, and
+/// bottom navigation.
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
@@ -44,6 +40,7 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
+  final _scrollController = ScrollController();
   bool _hasSeededPickup = false;
 
   @override
@@ -54,8 +51,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
   /// Fills the pickup from the device location, once, and only if the customer
-  /// has not already set one - re-seeding would silently discard their choice.
+  /// has not already set one.
   Future<void> _seedPickupFromLocation() async {
     if (_hasSeededPickup) return;
     _hasSeededPickup = true;
@@ -72,21 +75,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
-  Future<void> _chooseDestination() async {
-    final draft = ref.read(bookingDraftProvider);
-
-    final result = await context.push<Place>(
-      AppRoutes.placeSearch,
-      extra: PlaceSearchArgs(
-        target: PlaceSearchTarget.destination,
-        nearLatitude: draft.pickup?.latitude,
-        nearLongitude: draft.pickup?.longitude,
-      ),
-    );
-
-    if (!mounted || result == null) return;
-    ref.read(bookingDraftProvider.notifier).setDestination(result);
-    _continueIfReady();
+  Future<void> _locateMe() async {
+    ref.invalidate(currentPlaceProvider);
+    try {
+      final place = await ref.read(currentPlaceProvider.future);
+      if (!mounted) return;
+      ref.read(bookingDraftProvider.notifier).setPickup(place);
+      AppFeedback.showSuccess(
+        context,
+        'Location updated to ${place.shortAddress}.',
+      );
+    } on Object {
+      // Banner handles location error details.
+    }
   }
 
   Future<void> _choosePickup() async {
@@ -105,16 +106,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.read(bookingDraftProvider.notifier).setPickup(result);
   }
 
-  /// Moves to the available vehicles once the dates and both ends are set.
-  ///
-  /// Nothing is navigated to on a half-filled form: the screen it would open
-  /// cannot answer "what is free" without a period, and it is kinder to name
-  /// the missing piece here than to show an empty screen there.
-  ///
-  /// `quiet` is what lets the same method serve two callers. Choosing a
-  /// destination calls it hoping to move on and should say nothing if it
-  /// cannot; the button calls it meaning to move on and must explain itself.
-  void _continueIfReady({bool quiet = true}) {
+  Future<void> _chooseDestination() async {
+    final draft = ref.read(bookingDraftProvider);
+
+    final result = await context.push<Place>(
+      AppRoutes.placeSearch,
+      extra: PlaceSearchArgs(
+        target: PlaceSearchTarget.destination,
+        nearLatitude: draft.pickup?.latitude,
+        nearLongitude: draft.pickup?.longitude,
+      ),
+    );
+
+    if (!mounted || result == null) return;
+    ref.read(bookingDraftProvider.notifier).setDestination(result);
+    _continueIfReady(requireRoute: true);
+  }
+
+  /// Validates the selected booking period and navigates to available vehicles.
+  void _findVehicles() => _continueIfReady(quiet: false, requireRoute: false);
+
+  void _continueIfReady({bool quiet = true, bool requireRoute = false}) {
     var draft = ref.read(bookingDraftProvider);
 
     if (!draft.hasPeriod) {
@@ -146,11 +158,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       draft = ref.read(bookingDraftProvider);
       AppFeedback.showInfo(
         context,
-        'Today’s pickup time has passed. We updated it to ${Formatters.time(updatedStart)}.',
+        'Today\u2019s pickup time has passed. We updated it to ${Formatters.time(updatedStart)}.',
       );
     }
 
-    if (!draft.hasRoute) {
+    if (requireRoute && !draft.hasRoute) {
       if (!quiet) {
         AppFeedback.showInfo(
           context,
@@ -160,7 +172,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       return;
     }
 
-    if (!draft.isReadyToSearch) {
+    if (draft.hasRoute && !draft.isReadyToSearch) {
       AppFeedback.showInfo(
         context,
         'Your pickup and drop are the same place. Choose a different drop location.',
@@ -184,7 +196,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
 
     ref.read(bookingDraftProvider.notifier).setDestination(place);
-    _continueIfReady();
+    if (!draft.hasPeriod) {
+      AppFeedback.showSuccess(
+        context,
+        'Drop set to ${address.label}. Pick a date to find vehicles.',
+      );
+      return;
+    }
+    _continueIfReady(requireRoute: false);
   }
 
   Future<void> _refresh() async {
@@ -193,8 +212,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.invalidate(unreadNotificationCountProvider);
     await ref.read(authControllerProvider.notifier).refreshProfile();
 
-    // Re-seed the pickup only if the refresh produced a location and the
-    // customer had not pinned one themselves.
     try {
       final place = await ref.read(currentPlaceProvider.future);
       if (!mounted) return;
@@ -203,174 +220,314 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ref.read(bookingDraftProvider.notifier).setPickup(place);
       }
     } on Object {
-      // Fine - the banner explains.
+      // Handled by banner.
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final customer = ref.watch(currentCustomerProvider);
-    final draft = ref.watch(bookingDraftProvider);
-    final locationState = ref.watch(currentPlaceProvider);
-    final recents = ref.watch(prefsStoreProvider).recentDestinations;
+  void _scrollToTop() {
+    if (!_scrollController.hasClients) return;
+    _scrollController.animateTo(
+      0,
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutCubic,
+    );
+  }
 
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: RefreshIndicator(
-          onRefresh: _refresh,
-          child: CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(child: _buildHeader(customer)),
+  void _handleSavedPlacesTap(Customer? customer) {
+    final addresses = customer?.savedAddresses ?? const <SavedAddress>[];
+    if (addresses.isEmpty) {
+      context.push(AppRoutes.savedAddresses);
+      return;
+    }
 
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.pageGutter,
-                    AppSpacing.lg,
-                    AppSpacing.pageGutter,
-                    0,
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.pageGutter,
+              0,
+              AppSpacing.pageGutter,
+              AppSpacing.xl,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Saved Home & Office',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        Navigator.of(sheetContext).pop();
+                        context.push(AppRoutes.savedAddresses);
+                      },
+                      child: const Text('Manage'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                ...addresses.map(
+                  (address) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: CircleAvatar(
+                      backgroundColor: AppColors.accentBlue.withValues(alpha: 0.14),
+                      child: Icon(
+                        address.isHome
+                            ? Icons.home_rounded
+                            : address.isOffice
+                                ? Icons.work_rounded
+                                : Icons.bookmark_rounded,
+                        color: AppColors.accentBlue,
+                        size: 20,
+                      ),
+                    ),
+                    title: Text(address.label),
+                    subtitle: Text(
+                      address.address,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      _useSavedAddress(address);
+                    },
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _openFleetAndOffersSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        final appColors = sheetContext.appColors;
+
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.pageGutter,
+              0,
+              AppSpacing.pageGutter,
+              AppSpacing.xl,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.local_offer_rounded,
+                      size: 20,
+                      color: appColors.accentPink,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Fleet Rates & Offers',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Transparent daily & per-km rates across our verified fleet.',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                const VehicleCategoryStrip(),
+                const SizedBox(height: AppSpacing.lg),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    gradient: appColors.safetyBannerGradient,
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                  ),
+                  child: Row(
                     children: [
-                      // Location trouble is reported once, here, rather than in
-                      // each place that wants coordinates.
-                      locationState.when(
-                        loading: () => const SizedBox.shrink(),
-                        data: (_) => const SizedBox.shrink(),
-                        error: (error, _) => Padding(
-                          padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-                          child: _LocationErrorBanner(error: error),
+                      const Icon(
+                        Icons.card_giftcard_rounded,
+                        color: Colors.white,
+                        size: 22,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'Book multi-day outstation trips with zero hidden driver fees.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-
-                      // --- 1. When is the vehicle wanted --------------
-                      const BookingInformationCard(),
-                      const SizedBox(height: AppSpacing.lg),
-
-                      // --- 2. Where is it going -----------------------
-                      HomeMapPreview(
-                        pickup: draft.pickup,
-                        destination: draft.destination,
-                        onTap: _choosePickup,
-                        // The map draws either way; this only decides whether
-                        // it admits it is still looking for the customer.
-                        isLocating:
-                            locationState.isLoading && draft.pickup == null,
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-
-                      _TripInputs(
-                        pickup: draft.pickup,
-                        destination: draft.destination,
-                        isLoadingPickup:
-                            locationState.isLoading && draft.pickup == null,
-                        onTapPickup: _choosePickup,
-                        onTapDestination: _chooseDestination,
-                        onSwap: draft.hasRoute
-                            ? () {
-                                ref
-                                    .read(bookingDraftProvider.notifier)
-                                    .swapPickupAndDestination();
-                              }
-                            : null,
-                      ),
-
-                      const SizedBox(height: AppSpacing.lg),
-                      PrimaryButton(
-                        label: 'Find available vehicles',
-                        icon: Icons.directions_car_filled_rounded,
-                        // Always live, so tapping it on a half-filled form says
-                        // what is still needed rather than doing nothing. The
-                        // checks live in _continueIfReady.
-                        onPressed: () => _continueIfReady(quiet: false),
-                      ),
-
-                      // What is actually free for the chosen dates, so the date
-                      // the customer just picked visibly did something.
-                      if (draft.period != null) ...[
-                        const SizedBox(height: AppSpacing.lg),
-                        AvailableVehiclesPreview(period: draft.period!),
-                      ],
-
-                      const SizedBox(height: AppSpacing.xxl),
-
-                      if (customer != null &&
-                          customer.savedAddresses.isNotEmpty) ...[
-                        _SavedPlacesRow(
-                          addresses: customer.savedAddresses,
-                          onSelect: _useSavedAddress,
-                          onManage: () =>
-                              context.push(AppRoutes.savedAddresses),
-                        ),
-                        const SizedBox(height: AppSpacing.xxl),
-                      ] else if (customer != null) ...[
-                        _SaveAddressPrompt(
-                          onTap: () => context.push(AppRoutes.savedAddresses),
-                        ),
-                        const SizedBox(height: AppSpacing.xxl),
-                      ],
-
-                      if (recents.isNotEmpty) ...[
-                        Text(
-                          'Recent destinations',
-                          style: theme.textTheme.titleSmall,
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        ...recents
-                            .take(3)
-                            .map(
-                              (place) => _RecentDestinationTile(
-                                place: place,
-                                onTap: () {
-                                  ref
-                                      .read(bookingDraftProvider.notifier)
-                                      .setDestination(place);
-                                  _continueIfReady();
-                                },
-                              ),
-                            ),
-                        const SizedBox(height: AppSpacing.xxl),
-                      ],
-
-                      Text('What we have', style: theme.textTheme.titleSmall),
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        draft.hasPeriod
-                            ? 'The kinds of vehicle in our fleet. Tap "Find available '
-                                  'vehicles" to see which ones are free for your dates.'
-                            : 'The kinds of vehicle in our fleet. Pick a booking date '
-                                  'above to see which ones are free.',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      const VehicleCategoryStrip(),
-
-                      const SizedBox(height: AppSpacing.xxl),
-                      _QuickActions(
-                        onBookings: () => context.push(AppRoutes.bookings),
-                        onSupport: () => context.push(AppRoutes.support),
-                      ),
-                      SizedBox(
-                        height:
-                            AppSpacing.xxxl +
-                            MediaQuery.paddingOf(context).bottom,
                       ),
                     ],
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
-  Widget _buildHeader(Customer? customer) {
-    final theme = Theme.of(context);
+  void _openSafetySheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.pageGutter,
+              0,
+              AppSpacing.pageGutter,
+              AppSpacing.xl,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Your safety is our priority',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Every ride with PP Travels & Cab includes verified drivers, inspected vehicles, and real-time trip updates.',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                const _SafetyPoint(
+                  icon: Icons.verified_user_rounded,
+                  title: 'Verified drivers & clean vehicles',
+                  subtitle: 'Every vehicle and driver is screened and maintained regularly.',
+                ),
+                const SizedBox(height: AppSpacing.md),
+                const _SafetyPoint(
+                  icon: Icons.route_rounded,
+                  title: 'Live booking & trip updates',
+                  subtitle: 'Track driver allocation, arrival, and trip progress in real time.',
+                ),
+                const SizedBox(height: AppSpacing.md),
+                const _SafetyPoint(
+                  icon: Icons.support_agent_rounded,
+                  title: 'Direct operator support',
+                  subtitle: 'Reach our support team directly whenever you need help.',
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _openMoreSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.pageGutter,
+              0,
+              AppSpacing.pageGutter,
+              AppSpacing.xl,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Appearance',
+                  style: theme.textTheme.labelMedium,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                const ThemeModeSelector(),
+                const SizedBox(height: AppSpacing.xl),
+                Text(
+                  'Quick Shortcuts',
+                  style: theme.textTheme.labelMedium,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.person_outline_rounded),
+                  title: const Text('Profile & Account'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    context.push(AppRoutes.profile);
+                  },
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.bookmark_outline_rounded),
+                  title: const Text('Saved Addresses'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    context.push(AppRoutes.savedAddresses);
+                  },
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.notifications_none_rounded),
+                  title: const Text('Notifications'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    context.push(AppRoutes.notifications);
+                  },
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.directions_car_outlined),
+                  title: const Text('Our Fleet & Categories'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _openFleetAndOffersSheet();
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final customer = ref.watch(currentCustomerProvider);
+    final draft = ref.watch(bookingDraftProvider);
+    final locationState = ref.watch(currentPlaceProvider);
+    final recents = ref.watch(prefsStoreProvider).recentDestinations;
     final unreadCount = ref
         .watch(unreadNotificationCountProvider)
         .maybeWhen(data: (count) => count, orElse: () => 0);
@@ -378,402 +535,174 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         .watch(businessContactProvider)
         .maybeWhen(data: (contact) => contact.businessName, orElse: () => null);
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.pageGutter,
-        AppSpacing.md,
-        AppSpacing.md,
-        0,
+    return Scaffold(
+      bottomNavigationBar: HomeBottomNav(
+        onTapHome: _scrollToTop,
+        onTapBookings: () => context.push(AppRoutes.bookings),
+        onTapSupport: () => context.push(AppRoutes.support),
+        onTapMore: _openMoreSheet,
       ),
-      child: Row(
-        children: [
-          const AppLogo(size: 40),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  businessName ?? AppConfig.appName,
-                  style: theme.textTheme.labelSmall,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  'Hello, ${Formatters.firstName(customer?.fullName)}',
-                  style: theme.textTheme.titleMedium,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            onPressed: () => context.push(AppRoutes.notifications),
-            tooltip: 'Notifications',
-            icon: Badge(
-              isLabelVisible: unreadCount > 0,
-              label: Text(unreadCount > 99 ? '99+' : '$unreadCount'),
-              child: const Icon(Icons.notifications_none_rounded),
-            ),
-          ),
-          IconButton(
-            onPressed: () => context.push(AppRoutes.profile),
-            tooltip: 'Profile',
-            icon: CircleAvatar(
-              radius: 17,
-              backgroundColor: theme.colorScheme.secondaryContainer,
-              child: Text(
-                Formatters.initials(customer?.fullName),
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: theme.colorScheme.onSecondaryContainer,
-                  fontWeight: FontWeight.w700,
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          onRefresh: _refresh,
+          child: CustomScrollView(
+            controller: _scrollController,
+            slivers: [
+              SliverToBoxAdapter(
+                child: HomeHeader(
+                  customer: customer,
+                  businessName: businessName,
+                  unreadCount: unreadCount,
+                  onTapNotifications: () => context.push(AppRoutes.notifications),
+                  onTapProfile: () => context.push(AppRoutes.profile),
                 ),
               ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Pickup and destination fields, with a swap button between them.
-class _TripInputs extends StatelessWidget {
-  const _TripInputs({
-    required this.pickup,
-    required this.destination,
-    required this.isLoadingPickup,
-    required this.onTapPickup,
-    required this.onTapDestination,
-    this.onSwap,
-  });
-
-  final Place? pickup;
-  final Place? destination;
-  final bool isLoadingPickup;
-  final VoidCallback onTapPickup;
-  final VoidCallback onTapDestination;
-  final VoidCallback? onSwap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            children: [
-              AppPickerField(
-                label: 'Pickup',
-                prefixIcon: Icons.my_location_rounded,
-                value: isLoadingPickup
-                    ? 'Finding your location'
-                    : (pickup?.address ?? ''),
-                isEmpty: pickup == null && !isLoadingPickup,
-                placeholder: 'Set your pickup point',
-                onTap: onTapPickup,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              AppPickerField(
-                label: 'Drop location',
-                prefixIcon: Icons.place_outlined,
-                value: destination?.address ?? '',
-                isEmpty: destination == null,
-                placeholder: 'Where are you taking it?',
-                onTap: onTapDestination,
-              ),
-            ],
-          ),
-        ),
-        if (onSwap != null)
-          Padding(
-            padding: const EdgeInsets.only(left: AppSpacing.sm),
-            child: IconButton(
-              onPressed: onSwap,
-              tooltip: 'Swap pickup and drop',
-              icon: const Icon(Icons.swap_vert_rounded),
-              style: IconButton.styleFrom(
-                backgroundColor: Theme.of(
-                  context,
-                ).colorScheme.surfaceContainerHighest,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-/// Home and Office shortcuts.
-class _SavedPlacesRow extends StatelessWidget {
-  const _SavedPlacesRow({
-    required this.addresses,
-    required this.onSelect,
-    required this.onManage,
-  });
-
-  final List<SavedAddress> addresses;
-  final ValueChanged<SavedAddress> onSelect;
-  final VoidCallback onManage;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text('Saved places', style: theme.textTheme.titleSmall),
-            ),
-            TextButton(onPressed: onManage, child: const Text('Manage')),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        SizedBox(
-          height: 84,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: addresses.length,
-            separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.md),
-            itemBuilder: (context, index) {
-              final address = addresses[index];
-              return InkWell(
-                onTap: () => onSelect(address),
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                child: Container(
-                  width: 170,
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surface,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border.all(color: theme.colorScheme.outline),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.pageGutter,
+                    AppSpacing.md,
+                    AppSpacing.pageGutter,
+                    AppSpacing.xl,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Icon(
-                            address.isHome
-                                ? Icons.home_rounded
-                                : address.isOffice
-                                ? Icons.work_rounded
-                                : Icons.bookmark_rounded,
-                            size: 16,
-                            color: AppColors.brand,
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: Text(
-                              address.label,
-                              style: theme.textTheme.labelLarge,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
+                      // 1. Promo Banner Carousel
+                      PromoBannerCarousel(
+                        onExplore: () {
+                          if (draft.hasPeriod) {
+                            _findVehicles();
+                          } else {
+                            _openFleetAndOffersSheet();
+                          }
+                        },
                       ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Expanded(
-                        child: Text(
-                          address.address,
-                          style: theme.textTheme.bodySmall,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
+                      const SizedBox(height: AppSpacing.md + 2),
+
+                      // 2. Current Location + GPS Re-center Button
+                      LocationSelectorBar(
+                        pickup: draft.pickup,
+                        destination: draft.destination,
+                        isLocating: locationState.isLoading && draft.pickup == null,
+                        onTapPickup: _choosePickup,
+                        onTapLocateMe: _locateMe,
+                        onTapDestination: _chooseDestination,
+                        onSwap: draft.hasRoute
+                            ? () => ref
+                                  .read(bookingDraftProvider.notifier)
+                                  .swapPickupAndDestination()
+                            : null,
+                      ),
+
+                      locationState.when(
+                        loading: () => const SizedBox.shrink(),
+                        data: (_) => const SizedBox.shrink(),
+                        error: (error, _) => Padding(
+                          padding: const EdgeInsets.only(top: AppSpacing.md),
+                          child: _LocationErrorBanner(error: error),
                         ),
                       ),
+
+                      const SizedBox(height: AppSpacing.md + 2),
+
+                      // 3. Booking Information Card
+                      BookingInformationCard(onFindVehicles: _findVehicles),
+
+                      const SizedBox(height: AppSpacing.lg + 2),
+
+                      // 4. Quick Actions Row
+                      QuickActionsRow(
+                        onSavedPlaces: () => _handleSavedPlacesTap(customer),
+                        onBookings: () => context.push(AppRoutes.bookings),
+                        onSupport: () => context.push(AppRoutes.support),
+                        onOffers: _openFleetAndOffersSheet,
+                        onViewAll: _openMoreSheet,
+                      ),
+
+                      const SizedBox(height: AppSpacing.lg + 2),
+
+                      // 5. Recent Destinations Section
+                      RecentDestinationsSection(
+                        recents: recents,
+                        onSelect: (place) {
+                          ref
+                              .read(bookingDraftProvider.notifier)
+                              .setDestination(place);
+                          if (draft.hasPeriod) {
+                            _continueIfReady(requireRoute: false);
+                          } else {
+                            AppFeedback.showSuccess(
+                              context,
+                              'Drop set to ${place.shortAddress}. Pick a date above to continue.',
+                            );
+                          }
+                        },
+                        onSearchDestination: _chooseDestination,
+                      ),
+
+                      const SizedBox(height: AppSpacing.lg),
+
+                      // 6. Safety Priority Banner
+                      SafetyBanner(onTap: _openSafetySheet),
                     ],
                   ),
                 ),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _SaveAddressPrompt extends StatelessWidget {
-  const _SaveAddressPrompt({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: theme.colorScheme.outline),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.add_location_alt_outlined, size: 22),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Save your home and office',
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Book your regular trips in one tap.',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
               ),
-            ),
-            const Icon(Icons.chevron_right_rounded),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _RecentDestinationTile extends StatelessWidget {
-  const _RecentDestinationTile({required this.place, required this.onTap});
-
-  final Place place;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-        child: Row(
-          children: [
-            Icon(
-              Icons.history_rounded,
-              size: 19,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    place.shortAddress,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w500,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  if (place.addressDetail.isNotEmpty)
-                    Text(
-                      place.addressDetail,
-                      style: theme.textTheme.bodySmall,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                ],
-              ),
-            ),
-            Icon(
-              Icons.north_east_rounded,
-              size: 17,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _QuickActions extends StatelessWidget {
-  const _QuickActions({required this.onBookings, required this.onSupport});
-
-  final VoidCallback onBookings;
-  final VoidCallback onSupport;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _QuickActionTile(
-            icon: Icons.receipt_long_rounded,
-            label: 'My bookings',
-            onTap: onBookings,
-          ),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: _QuickActionTile(
-            icon: Icons.support_agent_rounded,
-            label: 'Support',
-            onTap: onSupport,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _QuickActionTile extends StatelessWidget {
-  const _QuickActionTile({
+class _SafetyPoint extends StatelessWidget {
+  const _SafetyPoint({
     required this.icon,
-    required this.label,
-    required this.onTap,
+    required this.title,
+    required this.subtitle,
   });
 
   final IconData icon;
-  final String label;
-  final VoidCallback onTap;
+  final String title;
+  final String subtitle;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final appColors = context.appColors;
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
-          vertical: AppSpacing.lg,
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          height: 36,
+          width: 36,
+          decoration: BoxDecoration(
+            color: appColors.accentPink.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, size: 19, color: appColors.accentPink),
         ),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: theme.colorScheme.outline),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: theme.colorScheme.onSurfaceVariant),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Text(
-                label,
-                style: theme.textTheme.labelLarge,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 2),
+              Text(subtitle, style: theme.textTheme.bodySmall),
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -786,9 +715,8 @@ class _LocationErrorBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final locationError = error is LocationException
-        ? error as LocationException
-        : null;
+    final locationError =
+        error is LocationException ? error as LocationException : null;
 
     final message =
         locationError?.message ??

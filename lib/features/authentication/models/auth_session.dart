@@ -1,3 +1,4 @@
+import '../../../core/config/app_config.dart';
 import 'customer.dart';
 
 /// What the backend returns from register / login / verify-otp / refresh.
@@ -63,9 +64,19 @@ class OtpChallenge {
 
   bool get wasEmailed => deliveryChannel == 'email';
 
-  /// Only ever populated when the backend's provider is mocked and it is not
-  /// running in production. The OTP screen shows it in a clearly-labelled
-  /// development banner so the flow is testable without a live gateway.
+  /// The code itself, for development only.
+  ///
+  /// The server populates it only when its delivery provider is mocked and it
+  /// is not running in production - nothing was sent to a handset or an inbox,
+  /// so there is nowhere else to read it from. The OTP screen shows it in a
+  /// clearly-labelled Developer Mode banner and fills the field with it, which
+  /// is what makes the flow testable without an SMS gateway or an SMTP
+  /// account.
+  ///
+  /// Dropped at parse time in a release build - see [OtpChallenge.fromJson].
+  /// The field is therefore always null in a shipped app, so every screen that
+  /// reads it degrades to the normal "check your messages" behaviour without
+  /// needing to know about build modes.
   final String? devOtp;
 
   bool get isDevelopmentCode => devOtp != null && devOtp!.isNotEmpty;
@@ -76,7 +87,11 @@ class OtpChallenge {
         deliveredTo: json['deliveredTo'] as String?,
         expiresInSeconds: (json['expiresInSeconds'] as num?)?.toInt() ?? 300,
         resendInSeconds: (json['resendInSeconds'] as num?)?.toInt() ?? 30,
-        devOtp: json['devOtp'] as String?,
+        /// Discarded unless this is a development build, so a release binary
+        /// cannot display a code even if a server wrongly returns one. Reading
+        /// it here rather than in the widget keeps the guard in one place and
+        /// off the rendering path.
+        devOtp: AppConfig.showDevelopmentOtp ? json['devOtp'] as String? : null,
       );
 }
 

@@ -2,9 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/routing/app_router.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_spacing.dart';
-import '../../../shared/widgets/primary_button.dart';
 import '../data/location_service.dart';
 import '../providers/location_providers.dart';
 
@@ -78,14 +75,13 @@ class _LocationPermissionGateState extends ConsumerState<LocationPermissionGate>
     final navigatorContext = rootNavigatorKey.currentContext;
     if (navigatorContext == null) return;
 
-    await showModalBottomSheet<void>(
+    await showDialog<void>(
       context: navigatorContext,
-      isScrollControlled: true,
-      builder: (sheetContext) => _LocationPromptSheet(
+      builder: (dialogContext) => _LocationPromptDialog(
         isServiceOff: isServiceOff,
         isPermanent: isPermanent,
         onOpenSettings: () async {
-          Navigator.of(sheetContext).pop();
+          Navigator.of(dialogContext).pop();
           if (isServiceOff) {
             await service.openLocationSettings();
           } else {
@@ -95,7 +91,7 @@ class _LocationPermissionGateState extends ConsumerState<LocationPermissionGate>
         onRetry: isPermanent || isServiceOff
             ? null
             : () async {
-                Navigator.of(sheetContext).pop();
+                Navigator.of(dialogContext).pop();
                 _hasAsked = false;
                 await _requestOnce();
               },
@@ -107,8 +103,14 @@ class _LocationPermissionGateState extends ConsumerState<LocationPermissionGate>
   Widget build(BuildContext context) => widget.child;
 }
 
-class _LocationPromptSheet extends StatelessWidget {
-  const _LocationPromptSheet({
+/// The system's own permission dialogue is a small, centred, unbranded box,
+/// and this one deliberately matches it. An explanation of a permission is a
+/// system-level message, not a piece of marketing: dressing it in the brand
+/// gradient and a full-height sheet made it read as a promotion the customer
+/// had to get past, which is the opposite of what it is. Plain dialogue, plain
+/// buttons, dismissible - the same shape Android has already taught them.
+class _LocationPromptDialog extends StatelessWidget {
+  const _LocationPromptDialog({
     required this.isServiceOff,
     required this.isPermanent,
     required this.onOpenSettings,
@@ -142,60 +144,33 @@ class _LocationPromptSheet extends StatelessWidget {
                 'route from where you are to your drop location. You can always '
                 'type an address instead.';
 
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.pageGutter,
-          0,
-          AppSpacing.pageGutter,
-          AppSpacing.xl,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              height: 48,
-              width: 48,
-              decoration: const BoxDecoration(
-                gradient: AppColors.brandGradient,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.location_on_rounded,
-                color: Colors.white,
-                size: 26,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            Text(title, style: theme.textTheme.titleLarge),
-            const SizedBox(height: AppSpacing.sm),
-            Text(body, style: theme.textTheme.bodyMedium),
-            const SizedBox(height: AppSpacing.xl),
+    final confirmLabel = onRetry != null
+        ? 'Allow'
+        : isServiceOff
+            ? 'Open settings'
+            : 'Open app settings';
 
-            if (onRetry != null) ...[
-              PrimaryButton(
-                label: 'Allow location',
-                icon: Icons.my_location_rounded,
-                onPressed: () => onRetry!(),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-            ] else ...[
-              PrimaryButton(
-                label: isServiceOff ? 'Open location settings' : 'Open app settings',
-                icon: Icons.settings_rounded,
-                onPressed: () => onOpenSettings(),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-            ],
-
-            SecondaryButton(
-              label: 'Not now',
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ],
-        ),
+    return AlertDialog(
+      icon: Icon(
+        Icons.location_on_outlined,
+        color: theme.colorScheme.primary,
+        size: 28,
       ),
+      title: Text(title, textAlign: TextAlign.center),
+      content: Text(body, textAlign: TextAlign.center),
+      // Two full labels will not sit side by side on a narrow phone, so they
+      // stack rather than ellipsise.
+      actionsOverflowButtonSpacing: 4,
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Not now'),
+        ),
+        TextButton(
+          onPressed: () => onRetry != null ? onRetry!() : onOpenSettings(),
+          child: Text(confirmLabel),
+        ),
+      ],
     );
   }
 }

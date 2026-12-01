@@ -1,5 +1,6 @@
 import 'package:customer_app/core/constants/booking_status.dart';
 import 'package:customer_app/core/utils/polyline_decoder.dart';
+import 'package:customer_app/features/authentication/models/auth_session.dart';
 import 'package:customer_app/features/booking_details/models/booking.dart';
 import 'package:customer_app/features/vehicle_selection/models/vehicle_estimate.dart';
 import 'package:customer_app/shared/models/paginated_result.dart';
@@ -432,6 +433,78 @@ void main() {
       });
 
       expect(result.cheapest, isNull);
+    });
+  });
+
+  /// The contract the development OTP flow rests on.
+  ///
+  /// With SMS_PROVIDER=mock the backend returns the code it generated as
+  /// `devOtp`, which is what makes the sign-in testable with no SMS gateway and
+  /// no Twilio credentials. If this parsing breaks, the OTP screen silently
+  /// stops disclosing the code and the flow becomes untestable on a device.
+  group('OtpChallenge', () {
+    test('reads a mocked-delivery challenge, code included', () {
+      final challenge = OtpChallenge.fromJson({
+        'maskedDestination': '+91••••••••10',
+        'deliveryChannel': 'sms',
+        'deliveredTo': '+91••••••••10',
+        'expiresAt': '2026-11-19T13:51:17.986Z',
+        'resendAfter': '2026-11-19T13:46:47.986Z',
+        'expiresInSeconds': 300,
+        'resendInSeconds': 30,
+        'devOtp': '664943',
+      });
+
+      expect(challenge.devOtp, '664943');
+      expect(challenge.isDevelopmentCode, isTrue);
+      expect(challenge.wasEmailed, isFalse);
+      expect(challenge.expiresInSeconds, 300);
+      expect(challenge.resendInSeconds, 30);
+    });
+
+    test('a real delivery discloses no code', () {
+      final challenge = OtpChallenge.fromJson({
+        'maskedDestination': '+91••••••••10',
+        'deliveryChannel': 'sms',
+        'expiresInSeconds': 300,
+        'resendInSeconds': 30,
+      });
+
+      expect(challenge.devOtp, isNull);
+      expect(challenge.isDevelopmentCode, isFalse);
+    });
+
+    test('an empty devOtp is not treated as a code to fill in', () {
+      // Guards the screen against prefilling the field with '' and then
+      // reporting "enter all 6 digits" at a box the banner claims is filled.
+      final challenge = OtpChallenge.fromJson({
+        'maskedDestination': '+91••••••••10',
+        'devOtp': '',
+      });
+
+      expect(challenge.isDevelopmentCode, isFalse);
+    });
+
+    test('email delivery is distinguished from the number that was typed', () {
+      final challenge = OtpChallenge.fromJson({
+        'maskedDestination': '+91••••••••10',
+        'deliveryChannel': 'email',
+        'deliveredTo': 'de••••••••@example.com',
+      });
+
+      expect(challenge.wasEmailed, isTrue);
+      expect(challenge.deliveredTo, 'de••••••••@example.com');
+      expect(challenge.maskedDestination, '+91••••••••10');
+    });
+
+    test('falls back to the server defaults when the timings are absent', () {
+      // forgot-password returns a deliberately neutral body that omits them.
+      final challenge = OtpChallenge.fromJson({'devOtp': '123456'});
+
+      expect(challenge.expiresInSeconds, 300);
+      expect(challenge.resendInSeconds, 30);
+      expect(challenge.deliveryChannel, 'sms');
+      expect(challenge.isDevelopmentCode, isTrue);
     });
   });
 }
