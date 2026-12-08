@@ -36,7 +36,12 @@ enum BookingStatus {
   bool get isActive =>
       this == driverAssigned || this == driverArrived || this == inProgress;
 
-  bool get isUpcoming => this == pending || this == confirmed;
+  bool get isUpcoming =>
+      this == pending ||
+      this == confirmed ||
+      this == driverAssigned ||
+      this == driverArrived ||
+      this == inProgress;
 
   /// Whether the cancel button should be offered at all. The backend decides
   /// authoritatively; this only keeps us from showing a button that will 409.
@@ -163,7 +168,6 @@ enum BookingStatus {
 /// Tabs on the My Bookings screen. `apiValue` is the `tab` query parameter.
 enum BookingTab {
   upcoming('upcoming', 'Upcoming'),
-  active('active', 'Active'),
   completed('completed', 'Completed'),
   cancelled('cancelled', 'Cancelled');
 
@@ -176,8 +180,6 @@ enum BookingTab {
     switch (this) {
       case upcoming:
         return 'No upcoming trips';
-      case active:
-        return 'No trip in progress';
       case completed:
         return 'No completed trips yet';
       case cancelled:
@@ -188,9 +190,7 @@ enum BookingTab {
   String get emptyMessage {
     switch (this) {
       case upcoming:
-        return 'Bookings waiting for a driver will appear here.';
-      case active:
-        return 'Once your driver is on the way, your trip shows up here.';
+        return 'Upcoming and assigned bookings will appear here.';
       case completed:
         return 'Your finished trips and their fares will be listed here.';
       case cancelled:
@@ -271,6 +271,7 @@ enum PaymentMethod {
 
 /// Payment statuses, mirroring the backend enum.
 enum PaymentStatus {
+  unpaid('Unpaid'),
   pending('Pending'),
 
   /// A legacy direct-UPI claim awaiting manual verification. New GPay
@@ -287,11 +288,14 @@ enum PaymentStatus {
 
   bool get isSettled => this == paid;
 
+  String get displayLabel =>
+      (this == unpaid || this == pending) ? 'Unpaid' : apiValue;
+
   static PaymentStatus fromApi(String? value) =>
       PaymentStatus.values.firstWhere(
         (status) =>
             status.apiValue.toLowerCase() == (value ?? '').toLowerCase(),
-        orElse: () => PaymentStatus.pending,
+        orElse: () => PaymentStatus.unpaid,
       );
 
   Color get color {
@@ -304,6 +308,7 @@ enum PaymentStatus {
         return AppColors.info;
       case awaitingVerification:
         return AppColors.info;
+      case unpaid:
       case pending:
         return AppColors.warning;
     }

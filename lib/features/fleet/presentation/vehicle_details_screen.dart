@@ -7,6 +7,7 @@ import '../../../core/providers/app_providers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/models/place.dart';
 import '../../../shared/widgets/feedback.dart';
@@ -19,20 +20,12 @@ import '../../location/presentation/place_search_screen.dart';
 import '../models/fleet_vehicle.dart';
 import '../providers/fleet_providers.dart';
 import '../providers/vehicle_cache.dart';
+import 'widgets/vehicle_card.dart';
 import 'widgets/vehicle_photo_gallery.dart';
 
-/// One vehicle, in full: every photograph, every specification, what it costs
-/// for the chosen dates, and which days it is already taken.
-///
-/// Fetched by id rather than handed the object from the list, so this screen
-/// works from a deep link and always shows the operator's current photographs
-/// and rate - the list it was opened from may be minutes old.
-///
-/// It does not *wait* for that fetch when it does not have to. A vehicle the
-/// customer just tapped is already in [vehicleCacheProvider], so the screen
-/// paints from it on the first frame and the network read refreshes underneath.
-/// Only a cold open - a deep link, or a return after the cache was trimmed -
-/// shows a loading state, and only then is there actually nothing to show.
+/// Full vehicle details: gallery, unmistakable Available / Already Booked
+/// status indicator, pricing, specifications, features, taken dates, and
+/// booking controls.
 class VehicleDetailsScreen extends ConsumerStatefulWidget {
   const VehicleDetailsScreen({super.key, required this.vehicleId});
 
@@ -52,22 +45,92 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
     await ref.read(vehicleDetailProvider(widget.vehicleId).future);
   }
 
-  /// Chooses this vehicle and moves to the confirmation screen.
-  ///
-  /// The quote is fetched here, before navigating, for one reason: it is the
-  /// server's last word on whether the car is still free. Between the list
-  /// loading and this tap another customer may have booked it, and finding that
-  /// out now - with the dates still on screen - is far better than on the
-  /// confirmation screen with a payment method already chosen.
+  /// Determines whether the vehicle is Available, Already Booked, or Under
+  /// Maintenance for the selected period (or current status when no period is set).
+  VehicleAvailabilityState _resolveAvailabilityState(
+    FleetVehicle vehicle,
+    VehicleAvailability? availability,
+    HirePeriod? period,
+  ) {
+    if (vehicle.isUnderMaintenance || (availability?.underMaintenance ?? false)) {
+      return VehicleAvailabilityState.underMaintenance;
+    }
+
+    if (period != null && availability != null) {
+      var cursor = DateUtils.dateOnly(period.startAt);
+      final endDay = DateUtils.dateOnly(period.endAt);
+      do {
+        if (availability.isTaken(cursor)) {
+          return VehicleAvailabilityState.alreadyBooked;
+        }
+        cursor = cursor.add(const Duration(days: 1));
+      } while (cursor.isBefore(endDay));
+      return VehicleAvailabilityState.available;
+    }
+
+    if (vehicle.availabilityStatus == 'booked' ||
+        !vehicle.isAvailable ||
+        (availability?.isTaken(DateTime.now()) ?? false)) {
+      return VehicleAvailabilityState.alreadyBooked;
+    }
+
+    return VehicleAvailabilityState.available;
+  }
+
+  Future<void> _pickDates(BookingDraft draft) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final initialStart =
+        draft.startAt != null && !DateUtils.dateOnly(draft.startAt!).isBefore(today)
+            ? DateUtils.dateOnly(draft.startAt!)
+            : today;
+    final initialEnd =
+        draft.endAt != null && DateUtils.dateOnly(draft.endAt!).isAfter(initialStart)
+            ? DateUtils.dateOnly(draft.endAt!)
+            : initialStart.add(const Duration(days: 1));
+
+    final picked = await showDateRangePicker(
+      context: context,
+      helpText: 'Select booking dates',
+      firstDate: today,
+      lastDate: today.add(const Duration(days: 365)),
+      initialDateRange: DateTimeRange(start: initialStart, end: initialEnd),
+    );
+    if (picked == null || !mounted) return;
+
+    final startAt = DateTime(
+      picked.start.year,
+      picked.start.month,
+      picked.start.day,
+      9,
+    );
+    final adjustedStart =
+        DateUtils.dateOnly(startAt) == today &&
+                !startAt.isAfter(now.add(const Duration(minutes: 30)))
+            ? now.add(const Duration(minutes: 30))
+            : startAt;
+    var endAt = DateTime(
+      picked.end.year,
+      picked.end.month,
+      picked.end.day,
+      9,
+    );
+    if (!endAt.isAfter(adjustedStart)) {
+      endAt = adjustedStart.add(const Duration(days: 1));
+    }
+
+    ref.read(bookingDraftProvider.notifier).setPeriod(
+          startAt: adjustedStart,
+          endAt: endAt,
+        );
+  }
+
   Future<void> _selectVehicle(FleetVehicle vehicle) async {
     var draft = ref.read(bookingDraftProvider);
     final period = draft.period;
 
     if (period == null) {
-      AppFeedback.showInfo(
-        context,
-        'Choose your booking dates on the home screen first.',
-      );
+      await _pickDates(draft);
       return;
     }
 
@@ -113,12 +176,10 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
       if (!mounted) return;
 
       if (!quote.isAvailable) {
-        // The dates are listed because "not available" without saying which
-        // days leaves the customer with nothing to act on.
         AppFeedback.showError(
           context,
           quote.conflictingDays.isEmpty
-              ? '${vehicle.name} has just been booked for those dates. Please choose another vehicle.'
+              ? '${vehicle.name} is already booked for these dates. Please choose another vehicle.'
               : '${vehicle.name} is already booked on ${quote.conflictingDays.join(', ')}. '
                     'Choose different dates or another vehicle.',
         );
@@ -140,22 +201,23 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     final vehicleState = ref.watch(vehicleDetailProvider(widget.vehicleId));
+    final availabilityState =
+        ref.watch(vehicleAvailabilityProvider(widget.vehicleId));
     final draft = ref.watch(bookingDraftProvider);
 
-    /// The best copy available right now: the fetched one if it has arrived,
-    /// otherwise whatever the list left in the cache.
     final vehicle =
         vehicleState.valueOrNull ??
         ref.watch(cachedVehicleProvider(widget.vehicleId));
-
-    /// A failure only matters when there is nothing to show. With a cached copy
-    /// on screen, a failed background refresh is a stale-data notice, not an
-    /// error page that throws away a perfectly good answer.
+    final availability = availabilityState.valueOrNull;
     final hardError = vehicleState.hasError && vehicle == null;
+
+    final status = vehicle == null
+        ? VehicleAvailabilityState.available
+        : _resolveAvailabilityState(vehicle, availability, draft.period);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(vehicle?.name ?? 'Vehicle details'),
+        title: Text(vehicle?.name ?? 'Vehicle Details'),
         actions: [
           IconButton(
             onPressed: _refresh,
@@ -174,19 +236,28 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
           ? ErrorView(error: vehicleState.error!, onRetry: _refresh)
           : vehicle == null
           ? const LoadingView(message: 'Loading vehicle details')
-          : _buildBody(vehicle, draft, isStale: vehicleState.hasError),
+          : _buildBody(
+              vehicle,
+              draft,
+              status,
+              isCheckingAvailability: availabilityState.isLoading,
+              isStale: vehicleState.hasError,
+            ),
       bottomNavigationBar: vehicle == null
           ? null
-          : _buildBottomBar(vehicle, draft),
+          : _buildBottomBar(vehicle, draft, status),
     );
   }
 
   Widget _buildBody(
     FleetVehicle vehicle,
-    BookingDraft draft, {
+    BookingDraft draft,
+    VehicleAvailabilityState status, {
+    bool isCheckingAvailability = false,
     bool isStale = false,
   }) {
     final theme = Theme.of(context);
+    final appColors = context.appColors;
     final symbol = vehicle.currencySymbol;
     final period = draft.period;
 
@@ -200,8 +271,6 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
           AppSpacing.xxl,
         ),
         children: [
-          // The refresh failed but a cached copy is on screen. Say so rather
-          // than either hiding it or discarding what we have.
           if (isStale)
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.lg),
@@ -221,6 +290,15 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
             photoUrls: vehicle.photoUrls,
             heroTitle: vehicle.name,
             height: 230,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+
+          // --- Clear Availability Banner (Available vs Already Booked) ------
+          _AvailabilityStatusBanner(
+            status: status,
+            period: period,
+            isLoading: isCheckingAvailability,
+            onPickDates: () => _pickDates(draft),
           ),
           const SizedBox(height: AppSpacing.lg),
 
@@ -248,7 +326,13 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(vehicle.name, style: theme.textTheme.titleLarge),
+                          Text(
+                            vehicle.name,
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              color: appColors.homeNavy,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
                           const SizedBox(height: 2),
                           Text(
                             vehicle.makeAndModel,
@@ -257,16 +341,8 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
                         ],
                       ),
                     ),
-                    if (vehicle.isUnderMaintenance)
-                      const InfoPill(
-                        icon: Icons.build_rounded,
-                        label: 'Under maintenance',
-                      )
-                    else if (period != null)
-                      const InfoPill(
-                        icon: Icons.verified_rounded,
-                        label: 'Free for your dates',
-                      ),
+                    const SizedBox(width: AppSpacing.sm),
+                    _StatusBadge(status: status),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -416,10 +492,16 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
     );
   }
 
-  Widget _buildBottomBar(FleetVehicle vehicle, BookingDraft draft) {
+  Widget _buildBottomBar(
+    FleetVehicle vehicle,
+    BookingDraft draft,
+    VehicleAvailabilityState status,
+  ) {
     final theme = Theme.of(context);
+    final appColors = context.appColors;
     final period = draft.period;
     final symbol = vehicle.currencySymbol;
+    final isBlocked = status != VehicleAvailabilityState.available;
 
     return Container(
       padding: EdgeInsets.fromLTRB(
@@ -437,9 +519,13 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
         children: [
           if (period == null)
             PrimaryButton(
-              label: 'Choose your dates',
-              icon: Icons.event_rounded,
-              onPressed: () => context.go(AppRoutes.home),
+              label: status == VehicleAvailabilityState.alreadyBooked
+                  ? 'Check Free Dates to Book'
+                  : 'Select Dates to Book',
+              icon: Icons.calendar_month_rounded,
+              onPressed: vehicle.isUnderMaintenance
+                  ? null
+                  : () => _pickDates(draft),
             )
           else ...[
             Row(
@@ -449,7 +535,8 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${Formatters.date(period.startAt)} - ${Formatters.date(period.endAt)}',
+                        '${Formatters.date(period.startAt)} - ${Formatters.date(period.endAt)}'
+                        ' (${period.days == 1 ? '1 day' : '${period.days} days'})',
                         style: theme.textTheme.labelSmall,
                       ),
                       Text(
@@ -458,23 +545,32 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
                               vehicle.securityDeposit,
                           symbol: symbol,
                         ),
-                        style: theme.textTheme.titleLarge,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: appColors.homeNavy,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ],
                   ),
                 ),
-                Text(
-                  period.days == 1 ? '1 day' : '${period.days} days',
-                  style: theme.textTheme.labelMedium,
+                TextButton(
+                  onPressed: () => _pickDates(draft),
+                  child: const Text('Change Dates'),
                 ),
               ],
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.sm),
             PrimaryButton(
-              label: 'Book this vehicle',
-              icon: Icons.event_available_rounded,
+              label: status == VehicleAvailabilityState.alreadyBooked
+                  ? 'Already Booked for Selected Dates'
+                  : status == VehicleAvailabilityState.underMaintenance
+                      ? 'Under Maintenance'
+                      : 'Book This Vehicle',
+              icon: status == VehicleAvailabilityState.alreadyBooked
+                  ? Icons.event_busy_rounded
+                  : Icons.event_available_rounded,
               isLoading: _isSelecting,
-              onPressed: _isSelecting || vehicle.isUnderMaintenance
+              onPressed: _isSelecting || isBlocked
                   ? null
                   : () => _selectVehicle(vehicle),
             ),
@@ -485,8 +581,124 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
   }
 }
 
-/// The days this vehicle is already let, so a customer can see why a date they
-/// wanted was refused - and pick around it.
+class _AvailabilityStatusBanner extends StatelessWidget {
+  const _AvailabilityStatusBanner({
+    required this.status,
+    required this.period,
+    required this.isLoading,
+    required this.onPickDates,
+  });
+
+  final VehicleAvailabilityState status;
+  final HirePeriod? period;
+  final bool isLoading;
+  final VoidCallback onPickDates;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final color = status.color;
+    final bg = isDark ? color.withValues(alpha: 0.16) : status.softColor;
+
+    final String message;
+    if (isLoading) {
+      message = 'Checking live booking calendar for this vehicle...';
+    } else if (status == VehicleAvailabilityState.underMaintenance) {
+      message =
+          'This vehicle is currently under maintenance and cannot be booked.';
+    } else if (status == VehicleAvailabilityState.alreadyBooked) {
+      message = period != null
+          ? 'Already Booked for ${Formatters.date(period!.startAt)} - ${Formatters.date(period!.endAt)}. Choose different dates or another vehicle.'
+          : 'This vehicle is Already Booked on upcoming dates. Check the taken dates below or select free dates.';
+    } else {
+      message = period != null
+          ? 'Available for your selected dates (${Formatters.date(period!.startAt)} - ${Formatters.date(period!.endAt)}).'
+          : 'This vehicle is Available. Select your booking dates to proceed.';
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md + 2),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(status.icon, size: 24, color: color),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  status.label,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  message,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (status != VehicleAvailabilityState.underMaintenance)
+            TextButton(
+              onPressed: onPickDates,
+              child: Text(period == null ? 'Pick Dates' : 'Change'),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusBadge extends StatelessWidget {
+  const _StatusBadge({required this.status});
+
+  final VehicleAvailabilityState status;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final color = status.color;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: isDark ? color.withValues(alpha: 0.18) : status.softColor,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(status.icon, size: 14, color: color),
+          const SizedBox(width: 4),
+          Text(
+            status.label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The days this vehicle is already booked, so a customer can see why a date
+/// is unavailable and pick around it.
 class _TakenDatesCard extends ConsumerWidget {
   const _TakenDatesCard({required this.vehicleId});
 
@@ -499,8 +711,6 @@ class _TakenDatesCard extends ConsumerWidget {
 
     return state.when(
       loading: () => const SizedBox.shrink(),
-      // A failure here costs nothing: the dates are a courtesy, and the quote
-      // on the next screen is what actually decides availability.
       error: (_, __) => const SizedBox.shrink(),
       data: (availability) {
         if (availability.underMaintenance) {
@@ -515,7 +725,7 @@ class _TakenDatesCard extends ConsumerWidget {
 
         if (availability.takenDays.isEmpty) {
           return SectionCard(
-            title: 'Availability',
+            title: 'Availability Calendar',
             icon: Icons.event_available_rounded,
             child: Row(
               children: [
@@ -527,7 +737,7 @@ class _TakenDatesCard extends ConsumerWidget {
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
-                    'This vehicle is free for the next 90 days.',
+                    'Available for the next 90 days (no existing bookings).',
                     style: theme.textTheme.bodyMedium,
                   ),
                 ),
@@ -536,13 +746,11 @@ class _TakenDatesCard extends ConsumerWidget {
           );
         }
 
-        // Only the next few, in order. A customer planning around a car does
-        // not read a list of forty dates.
         final upcoming = [...availability.takenDays]..sort();
         final shown = upcoming.take(12).toList();
 
         return SectionCard(
-          title: 'Already booked on',
+          title: 'Already Booked Dates',
           icon: Icons.event_busy_rounded,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -575,8 +783,6 @@ class _TakenDatesCard extends ConsumerWidget {
     );
   }
 
-  /// `2026-11-12` -> `12 Nov`. Falls back to the raw key rather than throwing
-  /// if the server ever sends something unexpected.
   String _prettyDay(String dayKey) {
     final parsed = DateTime.tryParse(dayKey);
     if (parsed == null) return dayKey;

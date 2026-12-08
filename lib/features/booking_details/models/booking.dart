@@ -604,6 +604,7 @@ class BookingSummary {
     this.hireDays,
     this.allocationStatus = DriverAllocationStatus.notAllocated,
     this.driverName,
+    this.driverPhone,
   });
 
   final String id;
@@ -633,6 +634,7 @@ class BookingSummary {
   /// the booking. This is the reason the backend sends the status as a string.
   final DriverAllocationStatus allocationStatus;
   final String? driverName;
+  final String? driverPhone;
 
   bool get isFareFinal => finalFare != null;
 
@@ -674,6 +676,7 @@ class BookingSummary {
           json['driverAllocationStatus'] as String?,
         ),
         driverName: json['driverName'] as String?,
+        driverPhone: json['driverPhone'] as String?,
       );
 }
 

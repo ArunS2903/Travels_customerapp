@@ -197,6 +197,7 @@ class VehicleType {
     required this.passengerCapacity,
     this.description,
     this.imageUrl,
+    this.coverImageUrl,
     this.iconName,
     this.luggageCapacity = 0,
     this.defaultEtaMinutes = 0,
@@ -210,6 +211,7 @@ class VehicleType {
   final int passengerCapacity;
   final String? description;
   final String? imageUrl;
+  final String? coverImageUrl;
   final String? iconName;
   final int luggageCapacity;
   final int defaultEtaMinutes;
@@ -227,6 +229,7 @@ class VehicleType {
         passengerCapacity: (json['passengerCapacity'] as num?)?.toInt() ?? 4,
         description: json['description'] as String?,
         imageUrl: json['imageUrl'] as String?,
+        coverImageUrl: json['coverImageUrl'] as String?,
         iconName: json['iconName'] as String?,
         luggageCapacity: (json['luggageCapacity'] as num?)?.toInt() ?? 0,
         defaultEtaMinutes: (json['defaultEtaMinutes'] as num?)?.toInt() ?? 0,

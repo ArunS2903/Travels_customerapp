@@ -11,6 +11,11 @@ import 'app_spacing.dart';
 class AppThemeColors extends ThemeExtension<AppThemeColors> {
   const AppThemeColors({
     required this.accentPink,
+    required this.homeNavy,
+    required this.homeBlue,
+    required this.homeSoftBlue,
+    required this.homeBackground,
+    required this.homeSafetyAccent,
     required this.navBarBackground,
     required this.navActivePill,
     required this.navActiveBorder,
@@ -21,6 +26,11 @@ class AppThemeColors extends ThemeExtension<AppThemeColors> {
   });
 
   final Color accentPink;
+  final Color homeNavy;
+  final Color homeBlue;
+  final Color homeSoftBlue;
+  final Color homeBackground;
+  final Color homeSafetyAccent;
   final Color navBarBackground;
   final Color navActivePill;
   final Color navActiveBorder;
@@ -31,20 +41,30 @@ class AppThemeColors extends ThemeExtension<AppThemeColors> {
 
   static const AppThemeColors light = AppThemeColors(
     accentPink: AppColors.accentPinkTextLight,
+    homeNavy: AppColors.homeNavy,
+    homeBlue: AppColors.homeBlue,
+    homeSoftBlue: AppColors.homeSoftBlue,
+    homeBackground: AppColors.homeLightBackground,
+    homeSafetyAccent: AppColors.homeSafetyGreen,
     navBarBackground: Color(0xFFFFFFFF),
-    navActivePill: Color(0xFFFFEDF4),
-    navActiveBorder: Color(0xFFFBCFE0),
+    navActivePill: Color(0xFFEAF2FE),
+    navActiveBorder: Color(0xFFC5DCFC),
     heroBannerGradient: AppColors.heroBannerGradientLight,
     safetyBannerGradient: AppColors.safetyBannerGradientLight,
-    cardElevationShadow: Color(0x1214121D),
+    cardElevationShadow: Color(0x140E2755),
     logoBadgeBackground: Color(0xFFFFFFFF),
   );
 
   static const AppThemeColors dark = AppThemeColors(
     accentPink: Color(0xFFFF4D8D),
+    homeNavy: Color(0xFFE2ECFF),
+    homeBlue: AppColors.homeBlueLight,
+    homeSoftBlue: AppColors.homeSoftBlueDark,
+    homeBackground: AppColors.darkBackground,
+    homeSafetyAccent: AppColors.homeSafetyGreenDark,
     navBarBackground: Color(0xFF13101A),
-    navActivePill: Color(0xFF2B1626),
-    navActiveBorder: Color(0xFF6B2347),
+    navActivePill: Color(0xFF182946),
+    navActiveBorder: Color(0xFF2B4B7E),
     heroBannerGradient: AppColors.heroBannerGradientDark,
     safetyBannerGradient: AppColors.safetyBannerGradientDark,
     cardElevationShadow: Color(0x40000000),
@@ -54,6 +74,11 @@ class AppThemeColors extends ThemeExtension<AppThemeColors> {
   @override
   AppThemeColors copyWith({
     Color? accentPink,
+    Color? homeNavy,
+    Color? homeBlue,
+    Color? homeSoftBlue,
+    Color? homeBackground,
+    Color? homeSafetyAccent,
     Color? navBarBackground,
     Color? navActivePill,
     Color? navActiveBorder,
@@ -64,6 +89,11 @@ class AppThemeColors extends ThemeExtension<AppThemeColors> {
   }) {
     return AppThemeColors(
       accentPink: accentPink ?? this.accentPink,
+      homeNavy: homeNavy ?? this.homeNavy,
+      homeBlue: homeBlue ?? this.homeBlue,
+      homeSoftBlue: homeSoftBlue ?? this.homeSoftBlue,
+      homeBackground: homeBackground ?? this.homeBackground,
+      homeSafetyAccent: homeSafetyAccent ?? this.homeSafetyAccent,
       navBarBackground: navBarBackground ?? this.navBarBackground,
       navActivePill: navActivePill ?? this.navActivePill,
       navActiveBorder: navActiveBorder ?? this.navActiveBorder,
@@ -79,6 +109,12 @@ class AppThemeColors extends ThemeExtension<AppThemeColors> {
     if (other is! AppThemeColors) return this;
     return AppThemeColors(
       accentPink: Color.lerp(accentPink, other.accentPink, t)!,
+      homeNavy: Color.lerp(homeNavy, other.homeNavy, t)!,
+      homeBlue: Color.lerp(homeBlue, other.homeBlue, t)!,
+      homeSoftBlue: Color.lerp(homeSoftBlue, other.homeSoftBlue, t)!,
+      homeBackground: Color.lerp(homeBackground, other.homeBackground, t)!,
+      homeSafetyAccent:
+          Color.lerp(homeSafetyAccent, other.homeSafetyAccent, t)!,
       navBarBackground: Color.lerp(navBarBackground, other.navBarBackground, t)!,
       navActivePill: Color.lerp(navActivePill, other.navActivePill, t)!,
       navActiveBorder: Color.lerp(navActiveBorder, other.navActiveBorder, t)!,
@@ -169,13 +205,13 @@ class AppTheme {
       brightness: brightness,
       primary: brandPrimary,
       onPrimary: onBrandPrimary,
-      primaryContainer: isDark ? AppColors.brand800 : AppColors.brand600,
+      primaryContainer: isDark ? AppColors.brand800 : AppColors.brand700,
       onPrimaryContainer: Colors.white,
-      secondary: isDark ? AppColors.logoPink : AppColors.brand500,
+      secondary: isDark ? AppColors.homeBlueLight : AppColors.brand700,
       onSecondary: Colors.white,
       secondaryContainer: isDark ? AppColors.brand900 : AppColors.brandSoft,
       onSecondaryContainer: isDark ? AppColors.brand100 : AppColors.brand800,
-      tertiary: isDark ? AppColors.logoPurple : AppColors.logoPurple,
+      tertiary: isDark ? AppColors.homeBlueLight : AppColors.brand500,
       onTertiary: Colors.white,
       surface: surface,
       onSurface: textPrimary,
@@ -210,34 +246,42 @@ class AppTheme {
       appBarTheme: AppBarTheme(
         backgroundColor: background,
         surfaceTintColor: Colors.transparent,
-        foregroundColor: textPrimary,
+        foregroundColor: isDark ? textPrimary : AppColors.homeNavy,
         elevation: 0,
         scrolledUnderElevation: 0.5,
         centerTitle: false,
-        titleTextStyle: textTheme.titleLarge,
+        titleTextStyle: textTheme.titleLarge?.copyWith(
+          color: isDark ? textPrimary : AppColors.homeNavy,
+          fontWeight: FontWeight.w800,
+        ),
         systemOverlayStyle: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       ),
 
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: brandPrimary,
-          foregroundColor: onBrandPrimary,
+          backgroundColor: isDark ? AppColors.homeBlue : AppColors.homeNavy,
+          foregroundColor: Colors.white,
           disabledBackgroundColor: isDark ? AppColors.darkSurfaceAlt : AppColors.lightBorder,
           disabledForegroundColor: textTertiary,
-          minimumSize: const Size.fromHeight(54),
+          minimumSize: const Size.fromHeight(50),
           elevation: 0,
           textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
       ),
 
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: textPrimary,
-          minimumSize: const Size.fromHeight(54),
-          side: BorderSide(color: border),
-          textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+          foregroundColor: isDark ? textPrimary : AppColors.homeNavy,
+          backgroundColor: isDark ? Colors.transparent : surface,
+          minimumSize: const Size.fromHeight(50),
+          side: BorderSide(
+            color: isDark
+                ? border
+                : AppColors.homeBlue.withValues(alpha: 0.35),
+          ),
+          textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
       ),
 

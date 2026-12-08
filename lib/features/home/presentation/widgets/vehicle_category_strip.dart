@@ -3,17 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/utils/formatters.dart';
+import '../../../../shared/widgets/app_network_image.dart';
 import '../../../../shared/widgets/state_views.dart';
 import '../../../vehicle_selection/models/vehicle_estimate.dart';
 import '../../../vehicle_selection/providers/vehicle_providers.dart';
 
 /// Icon for a category, keyed off the admin-set `iconName` or the code.
-///
-/// Falls back to a generic car rather than nothing, so a category the admin
-/// invents after this build shipped still renders sensibly.
 IconData vehicleIconFor(VehicleType vehicle) {
-  final key = (vehicle.iconName ?? vehicle.code).toLowerCase();
+  final key = '${vehicle.iconName ?? ''} ${vehicle.code} ${vehicle.name}'
+      .toLowerCase();
 
   if (key.contains('mini') || key.contains('hatch')) {
     return Icons.directions_car_rounded;
@@ -21,8 +19,8 @@ IconData vehicleIconFor(VehicleType vehicle) {
   if (key.contains('sedan') || key.contains('saloon')) {
     return Icons.local_taxi_rounded;
   }
-  if (key.contains('suv') || key.contains('xl')) {
-    return Icons.airport_shuttle_rounded;
+  if (key.contains('suv') || key.contains('innova') || key.contains('xl')) {
+    return Icons.directions_car_filled_rounded;
   }
   if (key.contains('premium') || key.contains('lux')) return Icons.star_rounded;
   if (key.contains('auto') || key.contains('rick')) {
@@ -31,31 +29,39 @@ IconData vehicleIconFor(VehicleType vehicle) {
   if (key.contains('bike') || key.contains('moto')) {
     return Icons.two_wheeler_rounded;
   }
-  if (key.contains('van') || key.contains('tempo')) {
+  if (key.contains('van') || key.contains('tempo') || key.contains('bus')) {
     return Icons.airport_shuttle_rounded;
   }
   return Icons.directions_car_filled_rounded;
 }
 
-/// Horizontal strip of categories on the home screen.
-///
-/// Shows the admin's *rate card* ("from ₹16/km"), never a trip total - there is
-/// no route yet, so a total would be a fiction. The real fares appear on the
-/// vehicle selection screen once a destination exists.
+/// Home screen "Available Vehicles" showcase card: header with "View All ->"
+/// pill button and horizontal strip of vehicle categories from the backend.
 class VehicleCategoryStrip extends ConsumerWidget {
-  const VehicleCategoryStrip({super.key});
+  const VehicleCategoryStrip({
+    super.key,
+    this.showHeader = true,
+    this.onTapViewAll,
+    this.onTapVehicle,
+  });
+
+  final bool showHeader;
+  final VoidCallback? onTapViewAll;
+  final ValueChanged<VehicleType>? onTapVehicle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final appColors = context.appColors;
     final vehiclesState = ref.watch(vehicleTypesProvider);
 
-    return SizedBox(
-      height: 132,
+    final strip = SizedBox(
+      height: 102,
       child: vehiclesState.when(
         loading: () => ListView.separated(
           scrollDirection: Axis.horizontal,
-          itemCount: 3,
-          separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.md),
+          itemCount: 4,
+          separatorBuilder: (_, __) => const SizedBox(width: 8),
           itemBuilder: (_, __) => const _CategorySkeleton(),
         ),
         error: (error, _) => ErrorView(
@@ -68,7 +74,7 @@ class VehicleCategoryStrip extends ConsumerWidget {
             return Center(
               child: Text(
                 'No vehicle categories are available right now.',
-                style: Theme.of(context).textTheme.bodySmall,
+                style: theme.textTheme.bodySmall,
               ),
             );
           }
@@ -76,97 +82,226 @@ class VehicleCategoryStrip extends ConsumerWidget {
           return ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: vehicles.length,
-            separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.md),
-            itemBuilder: (context, index) =>
-                _CategoryCard(vehicle: vehicles[index]),
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (context, index) {
+              final vehicle = vehicles[index];
+              return _CategoryCard(
+                vehicle: vehicle,
+                onTap: onTapVehicle == null
+                    ? null
+                    : () => onTapVehicle!(vehicle),
+              );
+            },
           );
         },
       ),
     );
-  }
-}
 
-class _CategoryCard extends StatelessWidget {
-  const _CategoryCard({required this.vehicle});
-
-  final VehicleType vehicle;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final rateCard = vehicle.rateCard;
+    if (!showHeader) return strip;
 
     return Container(
-      width: 148,
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
         border: Border.all(color: theme.colorScheme.outline),
+        boxShadow: [
+          BoxShadow(
+            color: appColors.cardElevationShadow,
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                height: 34,
-                width: 34,
-                decoration: BoxDecoration(
-                  color: context.appColors.accentPink.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                ),
-                child: Icon(
-                  vehicleIconFor(vehicle),
-                  size: 19,
-                  color: context.appColors.accentPink,
+              Icon(
+                Icons.directions_car_filled_rounded,
+                size: 24,
+                color: appColors.homeNavy,
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Available Vehicles',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: appColors.homeNavy,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                      ),
+                    ),
+                    Text(
+                      'Choose from our wide range of vehicles',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 11.5,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ),
               ),
-              const Spacer(),
-              if (vehicle.defaultEtaMinutes > 0)
-                Text(
-                  Formatters.eta(vehicle.defaultEtaMinutes),
-                  style: theme.textTheme.labelSmall,
+              const SizedBox(width: 8),
+              Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+                child: InkWell(
+                  onTap: onTapViewAll,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      border: Border.all(
+                        color: appColors.homeNavy.withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'View All',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: appColors.homeNavy,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          Icons.arrow_forward_rounded,
+                          size: 13,
+                          color: appColors.homeNavy,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
+              ),
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            vehicle.name,
-            style: theme.textTheme.titleSmall,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 2),
-          Text(
-            '${vehicle.passengerCapacity} seats',
-            style: theme.textTheme.labelSmall,
-          ),
-          const Spacer(),
-          if (!vehicle.isBookable)
-            Text(
-              'Unavailable',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.error,
-              ),
-            )
-          else if (rateCard != null)
-            Text(
-              'from ${Formatters.money(rateCard.perKmRate, symbol: rateCard.currencySymbol)}/km',
-              style: theme.textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+          const SizedBox(height: 12),
+          strip,
         ],
       ),
     );
   }
 }
 
-/// Placeholder card shown while the catalogue loads, sized to match the real
-/// one so the strip does not resize when data arrives.
+class _CategoryCard extends StatelessWidget {
+  const _CategoryCard({
+    required this.vehicle,
+    this.onTap,
+  });
+
+  final VehicleType vehicle;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final appColors = context.appColors;
+    final photo = (vehicle.coverImageUrl ?? '').isNotEmpty
+        ? vehicle.coverImageUrl
+        : vehicle.imageUrl;
+
+    return Material(
+      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: Container(
+          width: 96,
+          padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: theme.colorScheme.outline),
+          ),
+          child: Column(
+            children: [
+              SizedBox(
+                height: 44,
+                width: 82,
+                child: (photo ?? '').isNotEmpty
+                    ? AppNetworkImage(
+                        url: photo,
+                        fit: BoxFit.contain,
+                        displayWidth: 82,
+                        borderRadius: BorderRadius.circular(8),
+                        placeholderIcon: vehicleIconFor(vehicle),
+                      )
+                    : _VehicleSilhouette(vehicle: vehicle),
+              ),
+              const Spacer(),
+              Text(
+                vehicle.name,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: appColors.homeNavy,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 11.5,
+                ),
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 1),
+              Text(
+                vehicle.isBookable
+                    ? '${vehicle.passengerCapacity} Seater'
+                    : 'Unavailable',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: vehicle.isBookable
+                      ? theme.colorScheme.onSurfaceVariant
+                      : theme.colorScheme.error,
+                  fontSize: 10,
+                ),
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _VehicleSilhouette extends StatelessWidget {
+  const _VehicleSilhouette({required this.vehicle});
+
+  final VehicleType vehicle;
+
+  @override
+  Widget build(BuildContext context) {
+    final appColors = context.appColors;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: appColors.homeSoftBlue.withValues(alpha: 0.65),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      alignment: Alignment.center,
+      child: Icon(
+        vehicleIconFor(vehicle),
+        size: 28,
+        color: appColors.homeBlue,
+      ),
+    );
+  }
+}
+
 class _CategorySkeleton extends StatelessWidget {
   const _CategorySkeleton();
 
@@ -175,7 +310,7 @@ class _CategorySkeleton extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Container(
-      width: 148,
+      width: 96,
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(AppRadius.md),

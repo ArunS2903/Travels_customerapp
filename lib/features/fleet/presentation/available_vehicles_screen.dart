@@ -3,123 +3,258 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/routing/app_routes.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../shared/widgets/app_network_image.dart';
-import '../../../shared/widgets/feedback.dart';
-import '../../../shared/widgets/section_card.dart';
 import '../../../shared/widgets/state_views.dart';
 import '../../booking_confirmation/providers/booking_draft_controller.dart';
 import '../models/fleet_vehicle.dart';
 import '../providers/fleet_providers.dart';
 import 'widgets/vehicle_card.dart';
 
-/// The vehicles that are actually free for the dates the customer chose.
-///
-/// Availability is the server's answer, not a filter applied here: the screen
-/// sends the period and renders whatever comes back. That matters because the
-/// question "is this car free on the 12th" is answered by the hold rows in the
-/// bookings database, which the app cannot see and should not try to guess at.
-///
-/// It is also re-read every time the screen is opened rather than cached for
-/// the session - another customer may have taken a car in the meantime, and a
-/// list that quietly went stale would send somebody to a confirmation screen
-/// that then refuses them.
-class AvailableVehiclesScreen extends ConsumerWidget {
+enum _VehicleFilter {
+  all('All'),
+  available('Available'),
+  booked('Already Booked');
+
+  const _VehicleFilter(this.label);
+  final String label;
+}
+
+/// Displays all vehicles in the fleet, clearly indicating whether each vehicle
+/// is Available, Already Booked, or Under Maintenance (for the selected dates
+/// when dates are chosen, or overall status when browsing without dates).
+class AvailableVehiclesScreen extends ConsumerStatefulWidget {
   const AvailableVehiclesScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AvailableVehiclesScreen> createState() =>
+      _AvailableVehiclesScreenState();
+}
+
+class _AvailableVehiclesScreenState
+    extends ConsumerState<AvailableVehiclesScreen> {
+  _VehicleFilter _filter = _VehicleFilter.all;
+
+  VehicleAvailabilityState _statusFor(
+    FleetVehicle vehicle,
+    Set<String>? freeForPeriodIds,
+  ) {
+    if (vehicle.isUnderMaintenance) {
+      return VehicleAvailabilityState.underMaintenance;
+    }
+    if (freeForPeriodIds != null) {
+      return freeForPeriodIds.contains(vehicle.id)
+          ? VehicleAvailabilityState.available
+          : VehicleAvailabilityState.alreadyBooked;
+    }
+    if (vehicle.availabilityStatus == 'booked' || !vehicle.isAvailable) {
+      return VehicleAvailabilityState.alreadyBooked;
+    }
+    return VehicleAvailabilityState.available;
+  }
+
+  Future<void> _pickDates(BookingDraft draft) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final initialStart =
+        draft.startAt != null && !DateUtils.dateOnly(draft.startAt!).isBefore(today)
+            ? DateUtils.dateOnly(draft.startAt!)
+            : today;
+    final initialEnd =
+        draft.endAt != null && DateUtils.dateOnly(draft.endAt!).isAfter(initialStart)
+            ? DateUtils.dateOnly(draft.endAt!)
+            : initialStart.add(const Duration(days: 1));
+
+    final picked = await showDateRangePicker(
+      context: context,
+      helpText: 'Select booking dates',
+      firstDate: today,
+      lastDate: today.add(const Duration(days: 365)),
+      initialDateRange: DateTimeRange(start: initialStart, end: initialEnd),
+    );
+    if (picked == null || !mounted) return;
+
+    final startAt = DateTime(
+      picked.start.year,
+      picked.start.month,
+      picked.start.day,
+      9,
+    );
+    final adjustedStart =
+        DateUtils.dateOnly(startAt) == today &&
+                !startAt.isAfter(now.add(const Duration(minutes: 30)))
+            ? now.add(const Duration(minutes: 30))
+            : startAt;
+    var endAt = DateTime(
+      picked.end.year,
+      picked.end.month,
+      picked.end.day,
+      9,
+    );
+    if (!endAt.isAfter(adjustedStart)) {
+      endAt = adjustedStart.add(const Duration(days: 1));
+    }
+
+    ref.read(bookingDraftProvider.notifier).setPeriod(
+          startAt: adjustedStart,
+          endAt: endAt,
+        );
+  }
+
+  void _refresh(HirePeriod? period) {
+    ref.invalidate(allFleetVehiclesProvider);
+    if (period != null) {
+      ref.invalidate(availableVehiclesProvider(period));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final appColors = context.appColors;
     final draft = ref.watch(bookingDraftProvider);
     final period = draft.period;
 
-    if (period == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Available vehicles')),
-        body: EmptyView(
-          icon: Icons.event_busy_rounded,
-          title: 'Choose your dates first',
-          message:
-              'Vehicles are shown for the dates you need them, so pick a booking '
-              'date on the home screen and we will check what is free.',
-          actionLabel: 'Go to home',
-          onAction: () => context.go(AppRoutes.home),
-        ),
-      );
-    }
+    final allVehiclesState = ref.watch(allFleetVehiclesProvider);
+    final availableForPeriodState =
+        period == null ? null : ref.watch(availableVehiclesProvider(period));
 
-    final vehiclesState = ref.watch(availableVehiclesProvider(period));
+    final freeIds = availableForPeriodState?.maybeWhen(
+      data: (page) => page.items.map((v) => v.id).toSet(),
+      orElse: () => null,
+    );
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Available vehicles'),
+        title: const Text('Available Vehicles'),
         actions: [
           IconButton(
-            onPressed: () => ref.invalidate(availableVehiclesProvider(period)),
-            tooltip: 'Check again',
+            onPressed: () => _refresh(period),
+            tooltip: 'Refresh vehicles',
             icon: const Icon(Icons.refresh_rounded),
           ),
         ],
       ),
       body: Column(
         children: [
-          _PeriodBar(period: period, onChange: () => context.go(AppRoutes.home)),
+          _PeriodBar(
+            period: period,
+            isCheckingDates: availableForPeriodState?.isLoading ?? false,
+            onChange: () => _pickDates(draft),
+          ),
           Expanded(
-            child: vehiclesState.when(
-              loading: () => const LoadingView(message: 'Checking what is free for your dates'),
+            child: allVehiclesState.when(
+              loading: () => const LoadingView(message: 'Loading all vehicles'),
               error: (error, _) => ErrorView(
                 error: error,
-                onRetry: () => ref.invalidate(availableVehiclesProvider(period)),
+                onRetry: () => _refresh(period),
               ),
               data: (page) {
                 if (page.items.isEmpty) {
                   return EmptyView(
                     icon: Icons.no_transfer_rounded,
-                    title: 'No vehicles free for these dates',
-                    message:
-                        'Everything in the fleet is either booked or off the road for '
-                        '${Formatters.date(period.startAt)} to ${Formatters.date(period.endAt)}. '
-                        'Try different dates.',
-                    actionLabel: 'Change dates',
+                    title: 'No vehicles found',
+                    message: 'There are no active vehicles in the fleet right now.',
+                    actionLabel: 'Go to home',
                     onAction: () => context.go(AppRoutes.home),
                   );
                 }
 
+                final itemsWithStatus = page.items
+                    .map(
+                      (vehicle) => (
+                        vehicle: vehicle,
+                        status: _statusFor(vehicle, freeIds),
+                      ),
+                    )
+                    .toList();
+
+                final availableCount = itemsWithStatus
+                    .where((e) => e.status == VehicleAvailabilityState.available)
+                    .length;
+                final bookedCount = itemsWithStatus
+                    .where((e) => e.status == VehicleAvailabilityState.alreadyBooked)
+                    .length;
+
+                final filtered = switch (_filter) {
+                  _VehicleFilter.all => itemsWithStatus,
+                  _VehicleFilter.available => itemsWithStatus
+                      .where((e) => e.status == VehicleAvailabilityState.available)
+                      .toList(),
+                  _VehicleFilter.booked => itemsWithStatus
+                      .where((e) => e.status == VehicleAvailabilityState.alreadyBooked)
+                      .toList(),
+                };
+
                 return RefreshIndicator(
                   onRefresh: () async {
-                    ref.invalidate(availableVehiclesProvider(period));
-                    await ref.read(availableVehiclesProvider(period).future);
+                    _refresh(period);
+                    await ref.read(allFleetVehiclesProvider.future);
                   },
                   child: ListView.separated(
                     padding: const EdgeInsets.fromLTRB(
                       AppSpacing.pageGutter,
-                      AppSpacing.lg,
+                      AppSpacing.md,
                       AppSpacing.pageGutter,
                       AppSpacing.xxl,
                     ),
-                    itemCount: page.items.length + 1,
+                    itemCount: filtered.length + 1,
                     separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.lg),
                     itemBuilder: (context, index) {
                       if (index == 0) {
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                          child: Text(
-                            page.total == 1
-                                ? '1 vehicle is free for your dates'
-                                : '${page.total} vehicles are free for your dates',
-                            style: Theme.of(context).textTheme.titleSmall,
-                          ),
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  _FilterChip(
+                                    label: 'All (${itemsWithStatus.length})',
+                                    isSelected: _filter == _VehicleFilter.all,
+                                    onTap: () =>
+                                        setState(() => _filter = _VehicleFilter.all),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  _FilterChip(
+                                    label: 'Available ($availableCount)',
+                                    isSelected: _filter == _VehicleFilter.available,
+                                    onTap: () => setState(
+                                      () => _filter = _VehicleFilter.available,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  _FilterChip(
+                                    label: 'Already Booked ($bookedCount)',
+                                    isSelected: _filter == _VehicleFilter.booked,
+                                    onTap: () =>
+                                        setState(() => _filter = _VehicleFilter.booked),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            Text(
+                              'Tap any vehicle to view details and availability',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: appColors.homeNavy.withValues(alpha: 0.78),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                         );
                       }
 
-                      final vehicle = page.items[index - 1];
-
+                      final entry = filtered[index - 1];
                       return VehicleCard(
-                        vehicle: vehicle,
-                        days: period.days,
-                        isSelected: draft.vehicle?.id == vehicle.id,
-                        onTap: () => _openDetails(context, vehicle),
+                        vehicle: entry.vehicle,
+                        days: period?.days ?? 0,
+                        availabilityState: entry.status,
+                        isSelected: draft.vehicle?.id == entry.vehicle.id,
+                        onTap: () => context.push(
+                          AppRoutes.vehicleDetailsFor(entry.vehicle.id),
+                        ),
                       );
                     },
                   ),
@@ -131,29 +266,69 @@ class AvailableVehiclesScreen extends ConsumerWidget {
       ),
     );
   }
+}
 
-  /// Opens the full-screen details rather than booking from the list.
-  ///
-  /// The brief asks for the complete details to be seen before booking, and
-  /// there is a practical reason beyond that: the deposit, the feature list and
-  /// the photographs are what a customer would be annoyed to discover after
-  /// committing.
-  void _openDetails(BuildContext context, FleetVehicle vehicle) {
-    context.push(AppRoutes.vehicleDetailsFor(vehicle.id));
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final appColors = context.appColors;
+
+    return Material(
+      color: isSelected ? appColors.homeBlue : theme.colorScheme.surface,
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            border: Border.all(
+              color: isSelected
+                  ? appColors.homeBlue
+                  : theme.colorScheme.outline,
+            ),
+          ),
+          child: Text(
+            label,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: isSelected ? Colors.white : appColors.homeNavy,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
-/// The chosen dates, pinned above the list so the customer can see what the
-/// availability they are looking at is *for*.
+/// The chosen dates (or prompt to pick dates) pinned above the fleet list.
 class _PeriodBar extends StatelessWidget {
-  const _PeriodBar({required this.period, required this.onChange});
+  const _PeriodBar({
+    required this.period,
+    required this.isCheckingDates,
+    required this.onChange,
+  });
 
-  final HirePeriod period;
+  final HirePeriod? period;
+  final bool isCheckingDates;
   final VoidCallback onChange;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final appColors = context.appColors;
 
     return Container(
       width: double.infinity,
@@ -164,130 +339,45 @@ class _PeriodBar extends StatelessWidget {
         AppSpacing.md,
       ),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
+        color: theme.colorScheme.surface,
         border: Border(bottom: BorderSide(color: theme.colorScheme.outline)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.event_available_rounded, size: 19, color: AppColors.brand),
+          Icon(
+            Icons.event_available_rounded,
+            size: 19,
+            color: appColors.homeBlue,
+          ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Your booking dates', style: theme.textTheme.labelSmall),
                 Text(
-                  '${Formatters.date(period.startAt)} to ${Formatters.date(period.endAt)}'
-                  '  |  ${period.days == 1 ? '1 day' : '${period.days} days'}',
-                  style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                  period == null ? 'All Fleet Vehicles' : 'Selected Booking Dates',
+                  style: theme.textTheme.labelSmall,
+                ),
+                Text(
+                  period == null
+                      ? 'Select dates to check live slot availability'
+                      : '${Formatters.date(period!.startAt)} to ${Formatters.date(period!.endAt)}'
+                          '  |  ${period!.days == 1 ? '1 day' : '${period!.days} days'}'
+                          '${isCheckingDates ? ' (checking...)' : ''}',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: appColors.homeNavy,
+                  ),
                 ),
               ],
             ),
           ),
-          TextButton(onPressed: onChange, child: const Text('Change')),
+          TextButton(
+            onPressed: onChange,
+            child: Text(period == null ? 'Select Dates' : 'Change'),
+          ),
         ],
       ),
-    );
-  }
-}
-
-/// Shown on the home screen: a short strip of what is free for the chosen
-/// dates, so the customer sees that the date actually did something before
-/// they commit to a whole screen of results.
-class AvailableVehiclesPreview extends ConsumerWidget {
-  const AvailableVehiclesPreview({super.key, required this.period});
-
-  final HirePeriod period;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final state = ref.watch(availableVehiclesProvider(period));
-
-    return state.when(
-      loading: () => const SectionCard(
-        child: Row(
-          children: [
-            SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-            SizedBox(width: AppSpacing.md),
-            Expanded(child: Text('Checking which vehicles are free')),
-          ],
-        ),
-      ),
-      error: (error, _) => AppBanner(
-        icon: Icons.cloud_off_rounded,
-        accent: AppColors.warning,
-        message: 'We could not check availability just now.',
-        actionLabel: 'Try again',
-        onAction: () => ref.invalidate(availableVehiclesProvider(period)),
-      ),
-      data: (page) {
-        if (page.items.isEmpty) {
-          return AppBanner(
-            icon: Icons.no_transfer_rounded,
-            accent: AppColors.warning,
-            message: 'No vehicles are free for those dates. Try different ones.',
-          );
-        }
-
-        return SectionCard(
-          title: 'Free for your dates',
-          icon: Icons.directions_car_filled_rounded,
-          trailing: Text(
-            page.total == 1 ? '1 vehicle' : '${page.total} vehicles',
-            style: theme.textTheme.labelSmall,
-          ),
-          child: SizedBox(
-            height: 112,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: page.items.length,
-              separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.md),
-              itemBuilder: (context, index) {
-                final vehicle = page.items[index];
-
-                return InkWell(
-                  onTap: () => context.push(AppRoutes.vehicleDetailsFor(vehicle.id)),
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  child: SizedBox(
-                    width: 132,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                          height: 66,
-                          width: 132,
-                          child: AppNetworkImage(
-                            url: vehicle.coverUrl,
-                            borderRadius: BorderRadius.circular(AppRadius.sm),
-                            // 132 logical pixels, so a 3000px photo decodes to
-                            // a few hundred KB instead of tens of megabytes.
-                            displayWidth: 132,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          vehicle.name,
-                          style: theme.textTheme.labelMedium,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Text(
-                          Formatters.money(
-                            vehicle.pricePerDay,
-                            symbol: vehicle.currencySymbol,
-                          ),
-                          style: theme.textTheme.labelSmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        );
-      },
     );
   }
 }

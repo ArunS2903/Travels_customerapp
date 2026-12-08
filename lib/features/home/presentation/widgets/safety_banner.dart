@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 
-/// Purple gradient trust banner at the bottom of the home feed.
+/// Soft sage-green safety banner at the bottom of the home feed.
 class SafetyBanner extends StatelessWidget {
   const SafetyBanner({super.key, this.onTap});
 
@@ -13,6 +13,8 @@ class SafetyBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final appColors = context.appColors;
+    final safetyColor = appColors.homeSafetyAccent;
+    final isDark = theme.brightness == Brightness.dark;
 
     return Material(
       color: Colors.transparent,
@@ -24,34 +26,22 @@ class SafetyBanner extends StatelessWidget {
           decoration: BoxDecoration(
             gradient: appColors.safetyBannerGradient,
             borderRadius: BorderRadius.circular(AppRadius.lg + 2),
+            border: Border.all(
+              color: safetyColor.withValues(alpha: isDark ? 0.32 : 0.18),
+            ),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(AppRadius.lg + 2),
             child: Stack(
               children: [
-                // Subtle translucent radial rings on the right.
+                // Subtle city silhouette & dashed route on the right.
                 Positioned(
-                  right: -24,
-                  top: -28,
-                  child: Container(
-                    height: 112,
-                    width: 112,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white.withValues(alpha: 0.10),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  right: 14,
-                  bottom: -36,
-                  child: Container(
-                    height: 92,
-                    width: 92,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white.withValues(alpha: 0.08),
-                    ),
+                  right: 0,
+                  bottom: 0,
+                  width: 150,
+                  height: 54,
+                  child: CustomPaint(
+                    painter: _SafetyBackdropPainter(color: safetyColor),
                   ),
                 ),
                 Padding(
@@ -61,18 +51,10 @@ class SafetyBanner extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      Container(
-                        height: 36,
-                        width: 36,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(11),
-                        ),
-                        child: const Icon(
-                          Icons.shield_rounded,
-                          size: 20,
-                          color: Colors.white,
-                        ),
+                      Icon(
+                        Icons.verified_user_rounded,
+                        size: 28,
+                        color: safetyColor,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -80,17 +62,17 @@ class SafetyBanner extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Your safety is our priority',
+                              'Your Safety is Our Priority',
                               style: theme.textTheme.titleSmall?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
+                                color: safetyColor,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                             const SizedBox(height: 1),
                             Text(
-                              'Trusted & secure travel service',
+                              'Trusted & Secure Travel Service',
                               style: theme.textTheme.bodySmall?.copyWith(
-                                color: Colors.white.withValues(alpha: 0.84),
+                                color: safetyColor.withValues(alpha: 0.88),
                                 fontSize: 12,
                               ),
                             ),
@@ -98,18 +80,10 @@ class SafetyBanner extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Container(
-                        height: 38,
-                        width: 38,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(
-                          Icons.verified_user_rounded,
-                          size: 22,
-                          color: Colors.white,
-                        ),
+                      Icon(
+                        Icons.location_on_rounded,
+                        size: 24,
+                        color: safetyColor,
                       ),
                     ],
                   ),
@@ -121,4 +95,39 @@ class SafetyBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+class _SafetyBackdropPainter extends CustomPainter {
+  const _SafetyBackdropPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    final skylinePaint = Paint()..color = color.withValues(alpha: 0.12);
+    final skyline = Path()
+      ..moveTo(w * 0.10, h)
+      ..lineTo(w * 0.10, h * 0.65)
+      ..lineTo(w * 0.22, h * 0.65)
+      ..lineTo(w * 0.22, h * 0.35)
+      ..lineTo(w * 0.34, h * 0.35)
+      ..lineTo(w * 0.34, h * 0.55)
+      ..lineTo(w * 0.44, h * 0.55)
+      ..lineTo(w * 0.44, h * 0.22)
+      ..lineTo(w * 0.58, h * 0.22)
+      ..lineTo(w * 0.58, h * 0.60)
+      ..lineTo(w * 0.72, h * 0.60)
+      ..lineTo(w * 0.72, h * 0.40)
+      ..lineTo(w * 0.85, h * 0.40)
+      ..lineTo(w * 0.85, h)
+      ..close();
+    canvas.drawPath(skyline, skylinePaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SafetyBackdropPainter oldDelegate) =>
+      oldDelegate.color != color;
 }

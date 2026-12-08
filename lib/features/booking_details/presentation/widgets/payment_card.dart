@@ -102,25 +102,13 @@ class _PaymentCardState extends ConsumerState<PaymentCard> {
     final isOnline = booking.paymentMethod == PaymentMethod.gpay;
     final isVerified = payment?.isTruePayment ?? false;
     final isAwaiting = payment?.awaitingVerification ?? false;
-    final isTravelComplete = booking.status == BookingStatus.completed;
 
-    /// Online payment is offered while money is still owed. Deliberately not
-    /// gated on the travel being complete: a customer who wants to settle up
-    /// in advance should be able to, and the operator would rather be paid.
     final canPayOnline = isOnline &&
         !isVerified &&
         !isAwaiting &&
         booking.paymentStatus != PaymentStatus.paid &&
         booking.paymentStatus != PaymentStatus.refunded &&
         booking.status != BookingStatus.cancelled;
-
-    /// Cash settles only after the travel, because that is when it changes
-    /// hands. Confirming earlier would be confirming something that has not
-    /// happened.
-    final canConfirmCash = !isOnline &&
-        isTravelComplete &&
-        booking.paymentStatus != PaymentStatus.paid &&
-        booking.paymentStatus != PaymentStatus.refunded;
 
     return SectionCard(
       title: 'Payment',
@@ -193,67 +181,39 @@ class _PaymentCardState extends ConsumerState<PaymentCard> {
             ],
           ],
 
-          if (canConfirmCash) ...[
-            const SizedBox(height: AppSpacing.lg),
-            PrimaryButton(
-              label: 'Confirm Paid',
-              icon: Icons.check_circle_outline_rounded,
-              isLoading: widget.isBusy,
-              onPressed: widget.isBusy ? null : widget.onConfirmCash,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Confirm once you have handed the cash over.',
-              style: theme.textTheme.labelSmall,
+          if (!isOnline &&
+              booking.paymentStatus != PaymentStatus.paid &&
+              booking.paymentStatus != PaymentStatus.refunded) ...[
+            const SizedBox(height: AppSpacing.md),
+            _Notice(
+              icon: Icons.payments_outlined,
+              accent: AppColors.warning,
+              background: AppColors.warningSoft,
+              message:
+                  'Payment status is Unpaid. The operator will mark this booking as Paid once cash is collected.',
             ),
           ],
 
-          /// --- Verified: the two acknowledgements -----------------------
-          ///
-          /// This is the pair the spec asks for, and the condition is the
-          /// whole point of it: they exist only after the payment has been
-          /// confirmed as genuinely received.
           if (isVerified) ...[
             const SizedBox(height: AppSpacing.md),
             _Notice(
               icon: Icons.verified_rounded,
               accent: AppColors.success,
               background: AppColors.successSoft,
-              message: payment?.verifiedBy == 'gateway'
-                  ? 'Payment verified by the payment provider.'
-                  : payment?.verifiedBy == 'cash'
-                      ? 'Cash payment recorded.'
-                      : 'Payment confirmed against our account.',
+              message: payment?.verifiedBy == 'cash'
+                  ? 'Cash payment marked Paid by the operator.'
+                  : 'Payment marked Paid by the operator.',
             ),
             const SizedBox(height: AppSpacing.lg),
-            Row(
-              children: [
-                Expanded(
-                  child: _AckButton(
-                    label: 'Completed',
-                    icon: Icons.task_alt_rounded,
-                    done: payment?.hasConfirmedCompleted ?? false,
-                    doneLabel: 'Completed ✓',
-                    isLoading: _pendingAction == 'completed',
-                    onPressed: (payment?.hasConfirmedCompleted ?? false)
-                        ? null
-                        : () => _acknowledge('completed'),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: _AckButton(
-                    label: 'Confirm Paid',
-                    icon: Icons.check_circle_outline_rounded,
-                    done: payment?.hasConfirmedPaid ?? false,
-                    doneLabel: 'Confirmed ✓',
-                    isLoading: _pendingAction == 'confirm_paid',
-                    onPressed: (payment?.hasConfirmedPaid ?? false)
-                        ? null
-                        : () => _acknowledge('confirm_paid'),
-                  ),
-                ),
-              ],
+            _AckButton(
+              label: 'Trip Completed',
+              icon: Icons.task_alt_rounded,
+              done: payment?.hasConfirmedCompleted ?? false,
+              doneLabel: 'Completed ✓',
+              isLoading: _pendingAction == 'completed',
+              onPressed: (payment?.hasConfirmedCompleted ?? false)
+                  ? null
+                  : () => _acknowledge('completed'),
             ),
           ],
         ],
@@ -274,11 +234,11 @@ class _PaymentBadge extends StatelessWidget {
     final theme = Theme.of(context);
 
     final (label, color) = switch (status) {
-      PaymentStatus.paid => (isVerified ? 'Verified' : 'Paid', AppColors.success),
-      PaymentStatus.awaitingVerification => ('Checking', AppColors.warning),
+      PaymentStatus.paid => ('Paid', AppColors.success),
+      PaymentStatus.awaitingVerification => ('Checking', AppColors.info),
       PaymentStatus.failed => ('Failed', AppColors.danger),
       PaymentStatus.refunded => ('Refunded', AppColors.info),
-      _ => ('Due', AppColors.warning),
+      _ => ('Unpaid', AppColors.warning),
     };
 
     return Container(

@@ -173,29 +173,73 @@ class BookingDraftController extends StateNotifier<BookingDraft> {
     );
   }
 
-  /// Moves the start date, keeping the hire the same length.
-  ///
-  /// Shifting the end with the start is what somebody changing "when do I want
-  /// the car" means; leaving the end put would silently lengthen or shorten
-  /// their hire, and in the shortening case produce an invalid period.
+  /// Returns a valid same-day return timestamp after [startAt] (23:59 of the
+  /// same day, or +30 min if [startAt] is late at night).
+  static DateTime defaultEndAtForStart(DateTime startAt) {
+    final endOfDay = DateTime(startAt.year, startAt.month, startAt.day, 23, 59);
+    if (endOfDay.isAfter(startAt)) return endOfDay;
+    return startAt.add(const Duration(minutes: 30));
+  }
+
+  /// Ensures start and return dates default to today when not yet set.
+  void ensureDefaultTodayPeriod({DateTime? now}) {
+    if (state.startAt != null && state.endAt != null) return;
+    final current = now ?? DateTime.now();
+    final nineAm = DateTime(current.year, current.month, current.day, 9);
+    final minStart = current.add(const Duration(minutes: 30));
+    final start = nineAm.isAfter(minStart) ? nineAm : minStart;
+    final end = defaultEndAtForStart(start);
+    setPeriod(startAt: start, endAt: end);
+  }
+
+  /// Moves the start date, keeping same-day or multi-day span intact.
   void setStartDate(DateTime startAt) {
     final previousStart = state.startAt;
     final previousEnd = state.endAt;
 
-    final length = previousStart != null && previousEnd != null
-        ? previousEnd.difference(previousStart)
-        : const Duration(days: 1);
+    if (previousStart == null || previousEnd == null) {
+      setPeriod(startAt: startAt, endAt: defaultEndAtForStart(startAt));
+      return;
+    }
 
+    final startDay = DateTime(startAt.year, startAt.month, startAt.day);
+    final prevStartDay =
+        DateTime(previousStart.year, previousStart.month, previousStart.day);
+    final prevEndDay =
+        DateTime(previousEnd.year, previousEnd.month, previousEnd.day);
+    final daySpan = prevEndDay.difference(prevStartDay).inDays;
+
+    if (daySpan <= 0) {
+      setPeriod(startAt: startAt, endAt: defaultEndAtForStart(startAt));
+      return;
+    }
+
+    final targetEndDay = startDay.add(Duration(days: daySpan));
     setPeriod(
       startAt: startAt,
-      endAt: startAt.add(length < const Duration(days: 1) ? const Duration(days: 1) : length),
+      endAt: DateTime(
+        targetEndDay.year,
+        targetEndDay.month,
+        targetEndDay.day,
+        previousEnd.hour,
+        previousEnd.minute,
+      ),
     );
   }
 
   void setEndDate(DateTime endAt) {
     final start = state.startAt;
     if (start == null) return;
-    setPeriod(startAt: start, endAt: endAt);
+    final startDay = DateTime(start.year, start.month, start.day);
+    final endDay = DateTime(endAt.year, endAt.month, endAt.day);
+    if (!endDay.isAfter(startDay)) {
+      setPeriod(startAt: start, endAt: defaultEndAtForStart(start));
+      return;
+    }
+    setPeriod(
+      startAt: start,
+      endAt: DateTime(endDay.year, endDay.month, endDay.day, 18),
+    );
   }
 
   /// Chooses a vehicle and starts a booking attempt.

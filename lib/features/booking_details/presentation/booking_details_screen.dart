@@ -18,7 +18,6 @@ import '../../../shared/widgets/state_views.dart';
 import '../../../shared/widgets/status_chip.dart';
 import '../../booking_cancellation/presentation/cancel_booking_sheet.dart';
 import '../../booking_confirmation/presentation/widgets/fare_breakdown_view.dart';
-import '../../fleet/presentation/widgets/vehicle_photo_gallery.dart';
 import '../../realtime/socket_service.dart';
 import '../../support/presentation/widgets/business_contact_card.dart';
 import '../models/booking.dart';
@@ -509,11 +508,6 @@ class _BookingDetailsScreenState extends ConsumerState<BookingDetailsScreen> {
                       icon: Icons.schedule_rounded,
                       label: Formatters.duration(booking.durationMinutes),
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    InfoPill(
-                      icon: Icons.directions_car_filled_rounded,
-                      label: booking.vehicle?.name ?? booking.vehicleTypeName,
-                    ),
                   ],
                 ),
               ],
@@ -649,27 +643,6 @@ class _BookingDetailsScreenState extends ConsumerState<BookingDetailsScreen> {
           ),
           const SizedBox(height: AppSpacing.lg),
 
-          /// --- The vehicle ------------------------------------------------
-          ///
-          /// Directly under Booking information, and tappable.
-          ///
-          /// The position is the point. A customer reads this screen to answer
-          /// "what did I book, when, and what is it costing me" - the vehicle
-          /// is the answer to the first of those, so it belongs with the other
-          /// two rather than above the route. The card itself is a summary:
-          /// the registration number and the headline figures, which is what
-          /// gets quoted on the phone. Everything else - the full gallery, the
-          /// specification, the day-by-day charges - is one tap away on its own
-          /// screen, so this one stays scannable.
-          if (booking.vehicle != null) ...[
-            _VehicleCard(
-              booking: booking,
-              onOpenDetails: () =>
-                  context.push(AppRoutes.bookingVehicleFor(booking.id)),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-          ],
-
           // --- Operator contact ---------------------------------------------
           // The snapshot captured on this booking, so it stays accurate for the
           // trip even if the operator later changes their support line.
@@ -738,142 +711,6 @@ class _BookingDetailsScreenState extends ConsumerState<BookingDetailsScreen> {
               icon: Icons.replay_rounded,
               onPressed: () => context.go(AppRoutes.home),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The vehicle that was booked, with its photographs.
-///
-/// Both come from the snapshot stored on the booking, so a hire from last March
-/// still shows the car that went out at the rate it went out at - the operator
-/// re-prices vehicles, replaces photographs and eventually sells them.
-class _VehicleCard extends StatelessWidget {
-  const _VehicleCard({required this.booking, this.onOpenDetails});
-
-  final Booking booking;
-
-  /// Opens the full vehicle screen. Optional so the card can still be dropped
-  /// into a context with nowhere to go.
-  final VoidCallback? onOpenDetails;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final vehicle = booking.vehicle!;
-    final hire = booking.hire;
-    final symbol = booking.currencySymbol;
-
-    return SectionCard(
-      title: 'Vehicle details',
-      icon: Icons.directions_car_filled_rounded,
-      // The whole card is the target, not just a chevron: a 350-pixel-wide
-      // tap area is easier to hit on a moving bus than a 24-pixel icon, and
-      // the trailing row below says where it goes.
-      onTap: onOpenDetails,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (vehicle.hasPhotos) ...[
-            VehiclePhotoGallery(
-              photoUrls: vehicle.photos,
-              heroTitle: vehicle.name,
-              height: 190,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-          ],
-
-          Text(
-            vehicle.name ?? booking.vehicleTypeName,
-            style: theme.textTheme.titleSmall,
-          ),
-          if (vehicle.makeAndModel.isNotEmpty) ...[
-            const SizedBox(height: 2),
-            Text(vehicle.makeAndModel, style: theme.textTheme.bodySmall),
-          ],
-          const SizedBox(height: AppSpacing.md),
-
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              if ((vehicle.registrationNumber ?? '').isNotEmpty)
-                InfoPill(
-                  icon: Icons.confirmation_number_rounded,
-                  label: vehicle.registrationNumber!,
-                ),
-              if (vehicle.seatingCapacity != null)
-                InfoPill(
-                  icon: Icons.airline_seat_recline_normal_rounded,
-                  label: '${vehicle.seatingCapacity} seats',
-                ),
-              if ((vehicle.fuelType ?? '').isNotEmpty)
-                InfoPill(
-                  icon: Icons.local_gas_station_rounded,
-                  label: vehicle.fuelType!,
-                ),
-              if ((vehicle.transmission ?? '').isNotEmpty)
-                InfoPill(
-                  icon: Icons.settings_rounded,
-                  label: vehicle.transmission!,
-                ),
-            ],
-          ),
-
-          if (hire != null) ...[
-            const SizedBox(height: AppSpacing.md),
-            const Divider(height: 1),
-            const SizedBox(height: AppSpacing.sm),
-            InfoRow(
-              label: 'Daily rate',
-              value: Formatters.money(hire.dailyRate, symbol: symbol),
-            ),
-            InfoRow(
-              label: hire.days == 1
-                  ? 'Hire charge (1 day)'
-                  : 'Hire charge (${hire.days} days)',
-              value: Formatters.money(hire.hireCharge, symbol: symbol),
-            ),
-            if (hire.securityDeposit > 0)
-              InfoRow(
-                label: 'Security deposit',
-                value:
-                    '${Formatters.money(hire.securityDeposit, symbol: symbol)} (refundable)',
-              ),
-          ],
-
-          if (onOpenDetails != null) ...[
-            const SizedBox(height: AppSpacing.md),
-            const Divider(height: 1),
-            const SizedBox(height: AppSpacing.md),
-            Row(
-              children: [
-                Icon(
-                  Icons.photo_library_outlined,
-                  size: 18,
-                  color: theme.colorScheme.primary,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    vehicle.photos.length > 1
-                        ? 'View all ${vehicle.photos.length} photos and the full specification'
-                        : 'View the full vehicle details',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 20,
-                  color: theme.colorScheme.primary,
-                ),
-              ],
-            ),
-          ],
         ],
       ),
     );

@@ -13,9 +13,8 @@ import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/section_card.dart';
 import '../../../shared/widgets/state_views.dart';
-import '../../../shared/widgets/status_chip.dart';
 import '../../authentication/providers/auth_controller.dart';
-import '../../fleet/presentation/widgets/vehicle_photo_gallery.dart';
+import '../../booking_history/providers/booking_history_providers.dart';
 import '../../support/presentation/widgets/business_contact_card.dart';
 import '../providers/booking_creation_controller.dart';
 import '../providers/booking_draft_controller.dart';
@@ -144,16 +143,25 @@ class _BookingConfirmationScreenState
 
     final wasDeduplicated = ref.read(bookingCreationProvider).wasDeduplicated;
 
+    // Save the newly created booking so the Home page displays it right away,
+    // and refresh Upcoming bookings in My Bookings.
+    ref.read(latestCreatedBookingProvider.notifier).state = booking;
+    ref.read(bookingListProvider(BookingTab.upcoming).notifier).refresh();
+
     // Clear the draft so the back button cannot lead to a second submission of
     // the same hire, keeping the pickup for convenience.
     ref.read(bookingDraftProvider.notifier).reset();
 
-    // `go` rather than `push`: the confirmation flow is finished, and the
-    // customer should not be able to swipe back into it.
-    context.go(AppRoutes.bookingDetailsFor(booking.id), extra: 'created');
+    // Immediately navigate to the Home page where the new booking is shown.
+    context.go(AppRoutes.home);
 
     if (wasDeduplicated) {
       AppFeedback.showInfo(context, 'This booking was already created.');
+    } else {
+      AppFeedback.showSuccess(
+        context,
+        'Booking ${booking.bookingCode} created!',
+      );
     }
   }
 
@@ -270,53 +278,16 @@ class _BookingConfirmationScreenState
           ),
           const SizedBox(height: AppSpacing.lg),
 
-          // --- Vehicle ------------------------------------------------------
+          // --- Payment method (directly below Booking Information) ----------
           SectionCard(
-            title: 'Vehicle',
-            icon: Icons.directions_car_filled_rounded,
-            trailing: TextButton(
-              onPressed: () =>
-                  context.push(AppRoutes.vehicleDetailsFor(vehicle.id)),
-              child: const Text('Details'),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (vehicle.hasPhotos) ...[
-                  VehiclePhotoGallery(
-                    photoUrls: vehicle.photoUrls,
-                    heroTitle: vehicle.name,
-                    height: 170,
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                ],
-                Text(vehicle.name, style: theme.textTheme.titleSmall),
-                const SizedBox(height: 2),
-                Text(vehicle.makeAndModel, style: theme.textTheme.bodySmall),
-                const SizedBox(height: AppSpacing.md),
-                Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.sm,
-                  children: [
-                    InfoPill(
-                      icon: Icons.category_rounded,
-                      label: vehicle.categoryLabel,
-                    ),
-                    InfoPill(
-                      icon: Icons.airline_seat_recline_normal_rounded,
-                      label: '${vehicle.seatingCapacity} seats',
-                    ),
-                    InfoPill(
-                      icon: Icons.local_gas_station_rounded,
-                      label: vehicle.fuelLabel,
-                    ),
-                    InfoPill(
-                      icon: Icons.settings_rounded,
-                      label: vehicle.transmissionLabel,
-                    ),
-                  ],
-                ),
-              ],
+            title: 'Payment method',
+            icon: Icons.payments_outlined,
+            child: PaymentMethodSelector(
+              selected: draft.paymentMethod,
+              offered: quote.paymentMethods,
+              onSelected: (method) => ref
+                  .read(bookingDraftProvider.notifier)
+                  .setPaymentMethod(method),
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -376,22 +347,6 @@ class _BookingConfirmationScreenState
                     ),
                   ),
               ],
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-
-          // --- Payment ------------------------------------------------------
-          SectionCard(
-            title: 'Payment method',
-            icon: Icons.payments_outlined,
-            child: PaymentMethodSelector(
-              selected: draft.paymentMethod,
-              // The operator's own list, so GPay never appears when it is not
-              // configured on the server.
-              offered: quote.paymentMethods,
-              onSelected: (method) => ref
-                  .read(bookingDraftProvider.notifier)
-                  .setPaymentMethod(method),
             ),
           ),
           const SizedBox(height: AppSpacing.lg),

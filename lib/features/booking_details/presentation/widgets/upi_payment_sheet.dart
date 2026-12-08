@@ -206,7 +206,7 @@ class _UpiPaymentSheetState extends ConsumerState<UpiPaymentSheet> {
         width: double.infinity,
         padding: const EdgeInsets.all(AppSpacing.lg),
         decoration: BoxDecoration(
-          gradient: AppColors.brandGradient,
+          gradient: AppColors.ctaGradient,
           borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
         child: Column(

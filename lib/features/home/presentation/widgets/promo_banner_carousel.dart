@@ -7,21 +7,19 @@ import '../../../../core/theme/app_theme.dart';
 class _PromoSlide {
   const _PromoSlide({
     required this.lineOne,
-    required this.lineTwoPrefix,
-    required this.highlight,
+    required this.lineTwo,
     required this.subtitle,
     required this.ctaLabel,
   });
 
   final String lineOne;
-  final String lineTwoPrefix;
-  final String highlight;
+  final String lineTwo;
   final String subtitle;
   final String ctaLabel;
 }
 
-/// Swipeable promo banner carousel with brand gradient, sedan graphic, and
-/// indicator dots.
+/// Swipeable promo banner carousel with city highway backdrop, white sedan
+/// graphic, and indicator dots.
 class PromoBannerCarousel extends StatefulWidget {
   const PromoBannerCarousel({
     super.key,
@@ -40,25 +38,22 @@ class _PromoBannerCarouselState extends State<PromoBannerCarousel> {
 
   static const _slides = <_PromoSlide>[
     _PromoSlide(
-      lineOne: 'Book Your Ride',
-      lineTwoPrefix: 'with ',
-      highlight: 'Ease!',
-      subtitle: 'Travel Safe \u2022 Travel Smart',
-      ctaLabel: 'Explore More',
+      lineOne: 'Travel Smart',
+      lineTwo: 'with PP Travels',
+      subtitle: 'Comfort \u2022 Safety \u2022 On Time',
+      ctaLabel: 'Book Now',
     ),
     _PromoSlide(
       lineOne: 'Outstation Trips',
-      lineTwoPrefix: 'Made ',
-      highlight: 'Simple!',
+      lineTwo: 'Made Simple',
       subtitle: 'Transparent Daily Rates',
       ctaLabel: 'View Fleet',
     ),
     _PromoSlide(
       lineOne: 'Verified Drivers',
-      lineTwoPrefix: '& Clean ',
-      highlight: 'Cars!',
+      lineTwo: '& Clean Cars',
       subtitle: '24/7 Support \u2022 Safe Rides',
-      ctaLabel: 'Explore More',
+      ctaLabel: 'Book Now',
     ),
   ];
 
@@ -76,22 +71,21 @@ class _PromoBannerCarouselState extends State<PromoBannerCarousel> {
     return Column(
       children: [
         SizedBox(
-          height: 162,
+          height: 152,
           child: PageView.builder(
             controller: _controller,
             itemCount: _slides.length,
             onPageChanged: (index) => setState(() => _activeIndex = index),
             itemBuilder: (context, index) {
-              final slide = _slides[index];
               return _BannerCard(
-                slide: slide,
+                slide: _slides[index],
                 gradient: appColors.heroBannerGradient,
                 onTapCta: widget.onExplore,
               );
             },
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: List.generate(_slides.length, (index) {
@@ -100,12 +94,12 @@ class _PromoBannerCarouselState extends State<PromoBannerCarousel> {
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOut,
               margin: const EdgeInsets.symmetric(horizontal: 3),
-              height: 6,
+              height: 5,
               width: isActive ? 18 : 6,
               decoration: BoxDecoration(
                 color: isActive
-                    ? appColors.accentPink
-                    : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
+                    ? appColors.homeBlue
+                    : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.28),
                 borderRadius: BorderRadius.circular(AppRadius.pill),
               ),
             );
@@ -130,130 +124,98 @@ class _BannerCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final appColors = context.appColors;
+    final isDark = theme.brightness == Brightness.dark;
+    final headlineColor = isDark ? Colors.white : AppColors.homeNavy;
+    final subtitleColor = isDark
+        ? Colors.white.withValues(alpha: 0.85)
+        : AppColors.homeNavy.withValues(alpha: 0.82);
 
     return Container(
       decoration: BoxDecoration(
         gradient: gradient,
         borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.12)
+              : const Color(0xFFD2E2F6),
+        ),
         boxShadow: [
           BoxShadow(
-            color: AppColors.logoPink.withValues(alpha: 0.22),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
+            color: appColors.cardElevationShadow,
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
-          // Decorative sweeping circles on the right.
-          Positioned(
-            right: -36,
-            top: -32,
-            child: Container(
-              height: 160,
-              width: 160,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.10),
-              ),
-            ),
-          ),
-          Positioned(
-            right: 26,
-            bottom: -55,
-            child: Container(
-              height: 130,
-              width: 130,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.08),
-              ),
-            ),
-          ),
-
-          // Floating pink location pin above the car.
-          Positioned(
-            right: 76,
-            top: 14,
-            child: Container(
-              height: 28,
-              width: 28,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.16),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.location_on_rounded,
-                size: 18,
-                color: Color(0xFFFF6CA8),
-              ),
+          // Subtle city skyline + highway horizon backdrop.
+          Positioned.fill(
+            child: CustomPaint(
+              painter: PromoHighwayBackdropPainter(isDark: isDark),
             ),
           ),
 
           // Sedan illustration on the right.
           const Positioned(
-            right: 12,
-            bottom: 12,
-            width: 158,
-            height: 86,
-            child: _SedanIllustration(),
+            right: 8,
+            bottom: 10,
+            width: 164,
+            height: 92,
+            child: PromoSedanIllustration(),
           ),
 
-          // Left copy + CTA pill.
+          // Left copy + Book Now pill.
           Padding(
-            padding: const EdgeInsets.fromLTRB(18, 18, 155, 16),
+            padding: const EdgeInsets.fromLTRB(18, 16, 154, 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   slide.lineOne,
                   style: theme.textTheme.titleLarge?.copyWith(
-                    color: Colors.white,
+                    color: headlineColor,
                     fontWeight: FontWeight.w800,
+                    fontSize: 20,
                     height: 1.12,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                RichText(
+                Text(
+                  slide.lineTwo,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: headlineColor,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 20,
+                    height: 1.15,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  text: TextSpan(
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                      height: 1.15,
-                    ),
-                    children: [
-                      TextSpan(text: slide.lineTwoPrefix),
-                      TextSpan(
-                        text: slide.highlight,
-                        style: const TextStyle(color: AppColors.goldHighlight),
-                      ),
-                    ],
-                  ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 5),
                 Text(
                   slide.subtitle,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: Colors.white.withValues(alpha: 0.86),
-                    fontSize: 12,
+                    color: subtitleColor,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 11.5,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const Spacer(),
                 Material(
-                  color: Colors.white,
+                  color: isDark ? appColors.homeBlue : AppColors.homeNavy,
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                   child: InkWell(
                     onTap: onTapCta,
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
+                        horizontal: 15,
                         vertical: 8,
                       ),
                       child: Row(
@@ -262,7 +224,7 @@ class _BannerCard extends StatelessWidget {
                           Text(
                             slide.ctaLabel,
                             style: theme.textTheme.labelMedium?.copyWith(
-                              color: AppColors.ink,
+                              color: Colors.white,
                               fontWeight: FontWeight.w700,
                               fontSize: 12.5,
                             ),
@@ -271,7 +233,7 @@ class _BannerCard extends StatelessWidget {
                           const Icon(
                             Icons.arrow_forward_rounded,
                             size: 15,
-                            color: AppColors.ink,
+                            color: Colors.white,
                           ),
                         ],
                       ),
@@ -287,9 +249,87 @@ class _BannerCard extends StatelessWidget {
   }
 }
 
-/// Crisp vector-painted white 3/4-angle sedan car for the promo banner.
-class _SedanIllustration extends StatelessWidget {
-  const _SedanIllustration();
+/// Shared highway + city skyline backdrop for promo banners on Home and My Bookings.
+class PromoHighwayBackdropPainter extends CustomPainter {
+  const PromoHighwayBackdropPainter({required this.isDark});
+
+  final bool isDark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    final skylinePaint = Paint()
+      ..color = isDark
+          ? Colors.white.withValues(alpha: 0.08)
+          : const Color(0xFF93B3DC).withValues(alpha: 0.35);
+
+    final skyline = Path()
+      ..moveTo(w * 0.42, h * 0.62)
+      ..lineTo(w * 0.46, h * 0.40)
+      ..lineTo(w * 0.51, h * 0.40)
+      ..lineTo(w * 0.51, h * 0.25)
+      ..lineTo(w * 0.57, h * 0.25)
+      ..lineTo(w * 0.57, h * 0.44)
+      ..lineTo(w * 0.62, h * 0.44)
+      ..lineTo(w * 0.62, h * 0.16)
+      ..lineTo(w * 0.69, h * 0.16)
+      ..lineTo(w * 0.69, h * 0.36)
+      ..lineTo(w * 0.74, h * 0.36)
+      ..lineTo(w * 0.74, h * 0.20)
+      ..lineTo(w * 0.81, h * 0.20)
+      ..lineTo(w * 0.81, h * 0.42)
+      ..lineTo(w * 0.86, h * 0.42)
+      ..lineTo(w * 0.86, h * 0.27)
+      ..lineTo(w * 0.93, h * 0.27)
+      ..lineTo(w * 0.93, h * 0.46)
+      ..lineTo(w, h * 0.46)
+      ..lineTo(w, h * 0.62)
+      ..close();
+    canvas.drawPath(skyline, skylinePaint);
+
+    final roadPaint = Paint()
+      ..shader = LinearGradient(
+        colors: isDark
+            ? [const Color(0xFF1D293D), const Color(0xFF111827)]
+            : [const Color(0xFF7B8CA3), const Color(0xFF475569)],
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+      ).createShader(Rect.fromLTWH(0, h * 0.62, w, h * 0.38));
+
+    final road = Path()
+      ..moveTo(0, h * 0.78)
+      ..quadraticBezierTo(w * 0.45, h * 0.62, w, h * 0.60)
+      ..lineTo(w, h)
+      ..lineTo(0, h)
+      ..close();
+    canvas.drawPath(road, roadPaint);
+
+    final lanePaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.45)
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      Offset(w * 0.28, h * 0.90),
+      Offset(w * 0.40, h * 0.85),
+      lanePaint,
+    );
+    canvas.drawLine(
+      Offset(w * 0.48, h * 0.82),
+      Offset(w * 0.58, h * 0.78),
+      lanePaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant PromoHighwayBackdropPainter oldDelegate) =>
+      oldDelegate.isDark != isDark;
+}
+
+/// Crisp vector-painted white 3/4-angle sedan car shared by Home and My Bookings banners.
+class PromoSedanIllustration extends StatelessWidget {
+  const PromoSedanIllustration({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -303,19 +343,17 @@ class _SedanPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
 
-    // Ground shadow.
     final shadowPaint = Paint()
-      ..color = Colors.black.withValues(alpha: 0.35)
+      ..color = Colors.black.withValues(alpha: 0.40)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7);
     canvas.drawOval(
       Rect.fromLTWH(w * 0.06, h * 0.77, w * 0.88, h * 0.16),
       shadowPaint,
     );
 
-    // Roof and greenhouse silhouette.
     final bodyPaint = Paint()
       ..shader = const LinearGradient(
-        colors: [Color(0xFFFFFFFF), Color(0xFFE4E7EF)],
+        colors: [Color(0xFFFFFFFF), Color(0xFFE4E8F0)],
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
       ).createShader(Rect.fromLTWH(0, 0, w, h));
@@ -334,9 +372,8 @@ class _SedanPainter extends CustomPainter {
       ..close();
     canvas.drawPath(bodyPath, bodyPaint);
 
-    // Side highlight crease.
     final highlightPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.75)
+      ..color = Colors.white.withValues(alpha: 0.8)
       ..strokeWidth = 1.6
       ..style = PaintingStyle.stroke;
     canvas.drawLine(
@@ -345,7 +382,6 @@ class _SedanPainter extends CustomPainter {
       highlightPaint,
     );
 
-    // Windshield & side windows.
     final glassPaint = Paint()
       ..shader = const LinearGradient(
         colors: [Color(0xFF1F2433), Color(0xFF3A435C)],
@@ -369,7 +405,6 @@ class _SedanPainter extends CustomPainter {
       ..close();
     canvas.drawPath(sideWindow, glassPaint);
 
-    // Front grille.
     final grillePaint = Paint()..color = const Color(0xFF1A1D26);
     final grilleRect = RRect.fromRectAndRadius(
       Rect.fromLTWH(w * 0.11, h * 0.55, w * 0.18, h * 0.12),
@@ -377,7 +412,6 @@ class _SedanPainter extends CustomPainter {
     );
     canvas.drawRRect(grilleRect, grillePaint);
 
-    // Headlights.
     final headlightPaint = Paint()..color = const Color(0xFFEAF3FF);
     final leftLight = Path()
       ..moveTo(w * 0.08, h * 0.50)
@@ -395,7 +429,6 @@ class _SedanPainter extends CustomPainter {
       ..close();
     canvas.drawPath(rightLight, headlightPaint);
 
-    // Wheels (front & rear).
     _drawWheel(canvas, Offset(w * 0.55, h * 0.73), w * 0.095);
     _drawWheel(canvas, Offset(w * 0.85, h * 0.66), w * 0.075);
   }

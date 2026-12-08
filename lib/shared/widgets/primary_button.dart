@@ -83,12 +83,15 @@ class PrimaryButton extends StatelessWidget {
               disabledBackgroundColor: Colors.transparent,
               disabledForegroundColor: Colors.white70,
               shadowColor: Colors.transparent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
             )
           : null,
       child: content,
     );
 
-    final shape = BorderRadius.circular(AppRadius.md);
+    final shape = BorderRadius.circular(14);
 
     final decorated = showsGradient
         ? Ink(

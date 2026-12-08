@@ -116,8 +116,8 @@ class _OtpInputState extends State<OtpInput> {
                         color: widget.hasError
                             ? theme.colorScheme.error
                             : isNext
-                                ? AppColors.brand
-                                : theme.colorScheme.outline,
+                            ? AppColors.brand
+                            : theme.colorScheme.outline,
                         width: isNext || widget.hasError ? 1.8 : 1,
                       ),
                     ),

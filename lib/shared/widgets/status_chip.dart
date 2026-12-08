@@ -70,7 +70,7 @@ class PaymentStatusChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: Text(
-        'Payment: ${status.apiValue}',
+        'Payment: ${status.displayLabel}',
         style: theme.textTheme.labelSmall?.copyWith(
           color: status.color,
           fontWeight: FontWeight.w600,

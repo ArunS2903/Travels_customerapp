@@ -122,3 +122,7 @@ final bookingCreationProvider =
     StateNotifierProvider<BookingCreationController, BookingCreationState>(
   (ref) => BookingCreationController(ref),
 );
+
+/// Holds the most recently created booking so the Home screen can display it
+/// immediately after confirmation and link to Booking Details.
+final latestCreatedBookingProvider = StateProvider<Booking?>((ref) => null);

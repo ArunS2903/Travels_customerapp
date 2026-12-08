@@ -93,9 +93,16 @@ void main() {
 
     test('classifies statuses for the My Bookings tabs', () {
       expect(BookingStatus.pending.isUpcoming, isTrue);
+      expect(BookingStatus.confirmed.isUpcoming, isTrue);
+      expect(BookingStatus.driverAssigned.isUpcoming, isTrue);
       expect(BookingStatus.inProgress.isActive, isTrue);
       expect(BookingStatus.completed.isTerminal, isTrue);
       expect(BookingStatus.cancelled.isTerminal, isTrue);
+      expect(BookingTab.values.map((t) => t.label).toList(), [
+        'Upcoming',
+        'Completed',
+        'Cancelled',
+      ]);
     });
 
     test('allows cancelling only up to the trip starting', () {
@@ -116,11 +123,12 @@ void main() {
     test('parse their API values', () {
       expect(PaymentMethod.fromApi('UPI'), PaymentMethod.upi);
       expect(PaymentStatus.fromApi('Paid'), PaymentStatus.paid);
+      expect(PaymentStatus.fromApi('Unpaid'), PaymentStatus.unpaid);
     });
 
     test('fall back safely on an unknown value', () {
       expect(PaymentMethod.fromApi('Crypto'), PaymentMethod.cash);
-      expect(PaymentStatus.fromApi('Disputed'), PaymentStatus.pending);
+      expect(PaymentStatus.fromApi('Disputed'), PaymentStatus.unpaid);
     });
   });
 

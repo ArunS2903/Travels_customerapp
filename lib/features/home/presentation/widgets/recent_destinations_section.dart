@@ -5,99 +5,86 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/models/place.dart';
 
-/// Recent Destinations card matching the visual layout: rounded header card
-/// with "View All ->" and inner destination tiles with scenic thumbnails.
+/// Recent Destinations section with header ("Recent Destinations" + "Clear All")
+/// and destination cards featuring scenic thumbnails and circular chevrons.
 class RecentDestinationsSection extends StatelessWidget {
   const RecentDestinationsSection({
     super.key,
     required this.recents,
     required this.onSelect,
     required this.onSearchDestination,
+    this.onClearAll,
   });
 
   final List<Place> recents;
   final ValueChanged<Place> onSelect;
   final VoidCallback onSearchDestination;
+  final VoidCallback? onClearAll;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final appColors = context.appColors;
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(color: theme.colorScheme.outline),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.location_on_rounded,
-                size: 18,
-                color: appColors.accentPink,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(
+              Icons.history_rounded,
+              size: 19,
+              color: appColors.homeNavy,
+            ),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                'Recent Destinations',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: appColors.homeNavy,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15.5,
+                ),
               ),
-              const SizedBox(width: 6),
-              Expanded(
+            ),
+            InkWell(
+              onTap: recents.isNotEmpty && onClearAll != null
+                  ? onClearAll
+                  : onSearchDestination,
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                 child: Text(
-                  'Recent Destinations',
-                  style: theme.textTheme.titleSmall?.copyWith(
+                  recents.isNotEmpty && onClearAll != null
+                      ? 'Clear All'
+                      : 'Search',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: appColors.homeBlue,
                     fontWeight: FontWeight.w700,
+                    fontSize: 13,
                   ),
                 ),
               ),
-              InkWell(
-                onTap: onSearchDestination,
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 4,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'View All',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: appColors.accentPink,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 12.5,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Icon(
-                        Icons.arrow_forward_rounded,
-                        size: 14,
-                        color: appColors.accentPink,
-                      ),
-                    ],
-                  ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (recents.isEmpty)
+          _DestinationPromptTile(onTap: onSearchDestination)
+        else
+          Column(
+            children: [
+              for (var i = 0; i < recents.take(3).length; i++) ...[
+                if (i > 0) const SizedBox(height: 8),
+                _DestinationTile(
+                  place: recents[i],
+                  index: i,
+                  onTap: () => onSelect(recents[i]),
                 ),
-              ),
+              ],
             ],
           ),
-          const SizedBox(height: 10),
-          if (recents.isEmpty)
-            _DestinationPromptTile(onTap: onSearchDestination)
-          else
-            Column(
-              children: [
-                for (var i = 0; i < recents.take(3).length; i++) ...[
-                  if (i > 0) const SizedBox(height: 8),
-                  _DestinationTile(
-                    place: recents[i],
-                    index: i,
-                    onTap: () => onSelect(recents[i]),
-                  ),
-                ],
-              ],
-            ),
-        ],
-      ),
+      ],
     );
   }
 }
@@ -116,18 +103,26 @@ class _DestinationTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final appColors = context.appColors;
 
     return Material(
-      color: theme.colorScheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(AppRadius.md + 2),
+      color: theme.colorScheme.surface,
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.md + 2),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         child: Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.md + 2),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
             border: Border.all(color: theme.colorScheme.outline),
+            boxShadow: [
+              BoxShadow(
+                color: appColors.cardElevationShadow,
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
           ),
           child: Row(
             children: [
@@ -140,7 +135,8 @@ class _DestinationTile extends StatelessWidget {
                     Text(
                       place.shortAddress,
                       style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        color: appColors.homeNavy,
+                        fontWeight: FontWeight.w800,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -162,16 +158,19 @@ class _DestinationTile extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Container(
-                height: 32,
-                width: 32,
+                height: 30,
+                width: 30,
                 decoration: BoxDecoration(
+                  color: appColors.homeSoftBlue.withValues(alpha: 0.5),
                   shape: BoxShape.circle,
-                  border: Border.all(color: theme.colorScheme.outline),
+                  border: Border.all(
+                    color: appColors.homeBlue.withValues(alpha: 0.25),
+                  ),
                 ),
                 child: Icon(
                   Icons.chevron_right_rounded,
                   size: 19,
-                  color: theme.colorScheme.onSurface,
+                  color: appColors.homeBlue,
                 ),
               ),
             ],
@@ -190,18 +189,26 @@ class _DestinationPromptTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final appColors = context.appColors;
 
     return Material(
-      color: theme.colorScheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(AppRadius.md + 2),
+      color: theme.colorScheme.surface,
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.md + 2),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         child: Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.md + 2),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
             border: Border.all(color: theme.colorScheme.outline),
+            boxShadow: [
+              BoxShadow(
+                color: appColors.cardElevationShadow,
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
           ),
           child: Row(
             children: [
@@ -214,7 +221,8 @@ class _DestinationPromptTile extends StatelessWidget {
                     Text(
                       'Where are you heading?',
                       style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        color: appColors.homeNavy,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -232,16 +240,19 @@ class _DestinationPromptTile extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Container(
-                height: 32,
-                width: 32,
+                height: 30,
+                width: 30,
                 decoration: BoxDecoration(
+                  color: appColors.homeSoftBlue.withValues(alpha: 0.5),
                   shape: BoxShape.circle,
-                  border: Border.all(color: theme.colorScheme.outline),
+                  border: Border.all(
+                    color: appColors.homeBlue.withValues(alpha: 0.25),
+                  ),
                 ),
                 child: Icon(
                   Icons.chevron_right_rounded,
                   size: 19,
-                  color: theme.colorScheme.onSurface,
+                  color: appColors.homeBlue,
                 ),
               ),
             ],
@@ -262,17 +273,17 @@ class _DestinationThumbnail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const palettes = <List<Color>>[
-      [Color(0xFF0EA5E9), Color(0xFFEC4899), Color(0xFFF59E0B)],
-      [Color(0xFF6366F1), Color(0xFFA855F7), Color(0xFFF43F5E)],
-      [Color(0xFF10B981), Color(0xFF0EA5E9), Color(0xFF6366F1)],
+      [Color(0xFF38BDF8), Color(0xFFF59E0B), Color(0xFFEA580C)],
+      [Color(0xFF60A5FA), Color(0xFF818CF8), Color(0xFF0EA5E9)],
+      [Color(0xFF34D399), Color(0xFF0EA5E9), Color(0xFF2563EB)],
     ];
     final colors = palettes[seed % palettes.length];
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(10),
       child: SizedBox(
-        width: 58,
-        height: 44,
+        width: 74,
+        height: 46,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -285,22 +296,21 @@ class _DestinationThumbnail extends StatelessWidget {
                 ),
               ),
             ),
-            // Stylized temple / skyline silhouette at bottom
             Positioned(
               left: 0,
               right: 0,
               bottom: 0,
-              height: 22,
+              height: 24,
               child: CustomPaint(painter: _SkylinePainter()),
             ),
             Positioned(
-              right: 8,
+              right: 9,
               top: 7,
               child: Container(
                 height: 8,
                 width: 8,
                 decoration: BoxDecoration(
-                  color: AppColors.goldHighlight.withValues(alpha: 0.9),
+                  color: AppColors.goldHighlight.withValues(alpha: 0.95),
                   shape: BoxShape.circle,
                 ),
               ),
@@ -317,7 +327,7 @@ class _SkylinePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
-    final paint = Paint()..color = const Color(0xFF1D1528).withValues(alpha: 0.72);
+    final paint = Paint()..color = const Color(0xFF3D2818).withValues(alpha: 0.72);
 
     final path = Path()
       ..moveTo(0, h)

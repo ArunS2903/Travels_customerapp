@@ -8,8 +8,8 @@ import '../../../../core/utils/formatters.dart';
 import '../../../../shared/widgets/app_logo.dart';
 import '../../../authentication/models/customer.dart';
 
-/// Top greeting bar on the home screen: brand badge, customer greeting,
-/// notification bell with unread indicator, and gradient profile avatar.
+/// Top brand header on the home screen: logo badge, business title & tagline,
+/// notification bell with unread count badge, and profile avatar.
 class HomeHeader extends StatelessWidget {
   const HomeHeader({
     super.key,
@@ -30,7 +30,6 @@ class HomeHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final appColors = context.appColors;
-    final firstName = Formatters.firstName(customer?.fullName);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -70,18 +69,21 @@ class HomeHeader extends StatelessWidget {
               children: [
                 Text(
                   businessName ?? AppConfig.appName,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w500,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: appColors.homeNavy,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 17,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 1),
                 Text(
-                  'Hello, $firstName \u{1F44B}',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                  'Safe Journey... Always...',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontStyle: FontStyle.italic,
+                    fontSize: 12,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -97,22 +99,40 @@ class HomeHeader extends StatelessWidget {
               children: [
                 Icon(
                   Icons.notifications_none_rounded,
-                  size: 26,
-                  color: theme.colorScheme.onSurface,
+                  size: 27,
+                  color: appColors.homeNavy,
                 ),
                 if (unreadCount > 0)
                   Positioned(
-                    right: 1,
-                    top: 1,
+                    right: -4,
+                    top: -4,
                     child: Container(
-                      height: 9,
-                      width: 9,
+                      constraints: const BoxConstraints(
+                        minWidth: 17,
+                        minHeight: 17,
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
                       decoration: BoxDecoration(
-                        color: appColors.accentPink,
-                        shape: BoxShape.circle,
+                        color: AppColors.logoRed,
+                        shape: unreadCount > 9
+                            ? BoxShape.rectangle
+                            : BoxShape.circle,
+                        borderRadius: unreadCount > 9
+                            ? BorderRadius.circular(AppRadius.pill)
+                            : null,
                         border: Border.all(
                           color: theme.scaffoldBackgroundColor,
                           width: 1.5,
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        unreadCount > 99 ? '99+' : '$unreadCount',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          height: 1,
                         ),
                       ),
                     ),
@@ -125,15 +145,15 @@ class HomeHeader extends StatelessWidget {
             onTap: onTapProfile,
             borderRadius: BorderRadius.circular(AppRadius.pill),
             child: Padding(
-              padding: const EdgeInsets.all(2),
-              child: Stack(
-                clipBehavior: Clip.none,
+              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
-                    height: 38,
-                    width: 38,
-                    decoration: const BoxDecoration(
-                      gradient: AppColors.brandGradient,
+                    height: 36,
+                    width: 36,
+                    decoration: BoxDecoration(
+                      color: appColors.homeBlue,
                       shape: BoxShape.circle,
                     ),
                     alignment: Alignment.center,
@@ -145,22 +165,11 @@ class HomeHeader extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Positioned(
-                    right: -2,
-                    bottom: -2,
-                    child: Container(
-                      height: 15,
-                      width: 15,
-                      decoration: BoxDecoration(
-                        color: theme.scaffoldBackgroundColor,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        size: 13,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
+                  const SizedBox(width: 2),
+                  Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 18,
+                    color: appColors.homeNavy,
                   ),
                 ],
               ),

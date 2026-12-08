@@ -34,19 +34,19 @@ class QuickActionsRow extends StatelessWidget {
     })>[
       (
         icon: Icons.home_rounded,
-        accent: AppColors.accentBlue,
+        accent: appColors.homeBlue,
         label: 'Save Home\n& Office',
         onTap: onSavedPlaces,
       ),
       (
-        icon: Icons.work_rounded,
-        accent: AppColors.accentPurple,
+        icon: Icons.event_note_rounded,
+        accent: appColors.homeBlue,
         label: 'My Bookings',
         onTap: onBookings,
       ),
       (
         icon: Icons.headset_mic_rounded,
-        accent: AppColors.accentGreen,
+        accent: appColors.homeBlue,
         label: 'Support',
         onTap: onSupport,
       ),
@@ -63,13 +63,12 @@ class QuickActionsRow extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(Icons.bolt_rounded, size: 18, color: appColors.accentPink),
-            const SizedBox(width: 6),
             Expanded(
               child: Text(
                 'Quick Actions',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: appColors.homeNavy,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ),
@@ -82,18 +81,18 @@ class QuickActionsRow extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'View All',
+                      'More',
                       style: theme.textTheme.labelMedium?.copyWith(
-                        color: appColors.accentPink,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12.5,
+                        color: appColors.homeBlue,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
                       ),
                     ),
                     const SizedBox(width: 4),
                     Icon(
                       Icons.arrow_forward_rounded,
-                      size: 14,
-                      color: appColors.accentPink,
+                      size: 15,
+                      color: appColors.homeBlue,
                     ),
                   ],
                 ),
@@ -101,7 +100,7 @@ class QuickActionsRow extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacing.sm + 2),
         Row(
           children: List.generate(actions.length, (index) {
             final item = actions[index];
@@ -141,7 +140,7 @@ class _ActionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final appColors = context.appColors;
 
     return Material(
       color: theme.colorScheme.surface,
@@ -150,37 +149,32 @@ class _ActionCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         child: Container(
-          height: 102,
+          height: 94,
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(
-              color: isDark
-                  ? accent.withValues(alpha: 0.25)
-                  : theme.colorScheme.outline,
-            ),
+            border: Border.all(color: theme.colorScheme.outline),
+            boxShadow: [
+              BoxShadow(
+                color: appColors.cardElevationShadow,
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Container(
-                height: 38,
-                width: 38,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: isDark ? 0.18 : 0.12),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(icon, size: 20, color: accent),
-              ),
-              const SizedBox(height: 8),
+              Icon(icon, size: 28, color: accent),
+              const SizedBox(height: 7),
               Text(
                 label,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurface,
-                  fontWeight: FontWeight.w600,
+                  color: appColors.homeNavy,
+                  fontWeight: FontWeight.w700,
                   fontSize: 11,
-                  height: 1.2,
+                  height: 1.18,
                 ),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,

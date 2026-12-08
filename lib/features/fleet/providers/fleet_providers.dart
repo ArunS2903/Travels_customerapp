@@ -6,6 +6,23 @@ import '../../../shared/models/paginated_result.dart';
 import '../models/fleet_vehicle.dart';
 import 'vehicle_cache.dart';
 
+/// All active vehicles in the fleet (available, booked, and maintenance),
+/// regardless of dates, so customers can inspect the entire fleet and see
+/// which vehicles are available vs already booked.
+final allFleetVehiclesProvider =
+    FutureProvider.autoDispose<PaginatedResult<FleetVehicle>>((ref) async {
+  final cancelToken = CancelToken();
+  ref.onDispose(() => cancelToken.cancel('allFleetVehiclesProvider disposed'));
+
+  final page = await ref
+      .watch(fleetRepositoryProvider)
+      .fetchVehicles(availableOnly: false, limit: 50, cancelToken: cancelToken);
+
+  ref.read(vehicleCacheProvider.notifier).putAll(page.items);
+
+  return page;
+});
+
 /// The vehicles free for a period.
 ///
 /// Keyed on the period so changing the dates is a different request rather than

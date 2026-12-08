@@ -10,28 +10,33 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/models/place.dart';
 import '../../../shared/widgets/feedback.dart';
+import '../../../shared/widgets/help_sheet.dart';
+import '../../../shared/widgets/section_card.dart';
+import '../../../shared/widgets/status_chip.dart';
 import '../../../shared/widgets/theme_mode_selector.dart';
 import '../../authentication/models/customer.dart';
 import '../../authentication/providers/auth_controller.dart';
+import '../../booking_confirmation/providers/booking_creation_controller.dart';
 import '../../booking_confirmation/providers/booking_draft_controller.dart';
+import '../../booking_details/models/booking.dart';
 import '../../location/data/location_service.dart';
 import '../../location/presentation/place_search_screen.dart';
 import '../../location/providers/location_providers.dart';
 import '../../notifications/providers/notification_providers.dart';
+import '../../realtime/socket_service.dart';
 import '../../vehicle_selection/providers/vehicle_providers.dart';
 import 'widgets/booking_information_card.dart';
 import 'widgets/home_bottom_nav.dart';
 import 'widgets/home_header.dart';
-import 'widgets/location_selector_bar.dart';
 import 'widgets/promo_banner_carousel.dart';
 import 'widgets/quick_actions_row.dart';
 import 'widgets/recent_destinations_section.dart';
 import 'widgets/safety_banner.dart';
 import 'widgets/vehicle_category_strip.dart';
 
-/// The home screen: greeting header, promo banner carousel, pickup location bar,
-/// quick booking card, quick actions, recent destinations, safety banner, and
-/// bottom navigation.
+/// The home screen: brand header, promo banner carousel, unified booking card,
+/// newly created booking summary (if any), quick actions, available vehicles,
+/// recent destinations, safety banner, and bottom navigation.
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
@@ -46,9 +51,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _seedPickupFromLocation(),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(bookingDraftProvider.notifier).ensureDefaultTodayPeriod();
+      _seedPickupFromLocation();
+    });
   }
 
   @override
@@ -120,66 +126,45 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     if (!mounted || result == null) return;
     ref.read(bookingDraftProvider.notifier).setDestination(result);
-    _continueIfReady(requireRoute: true);
   }
 
-  /// Validates the selected booking period and navigates to available vehicles.
-  void _findVehicles() => _continueIfReady(quiet: false, requireRoute: false);
+  /// Validates the selected booking period and navigates to Available Vehicles.
+  void _findVehicles() {
+    ref.read(bookingDraftProvider.notifier).ensureDefaultTodayPeriod();
+    final draft = ref.read(bookingDraftProvider);
 
-  void _continueIfReady({bool quiet = true, bool requireRoute = false}) {
-    var draft = ref.read(bookingDraftProvider);
-
-    if (!draft.hasPeriod) {
-      if (!quiet) {
+    if (draft.hasPeriod) {
+      final startAt = draft.startAt!;
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final pickupDate = DateTime(startAt.year, startAt.month, startAt.day);
+      if (pickupDate.isBefore(today)) {
         AppFeedback.showInfo(
           context,
-          'Choose your booking date to see available vehicles.',
+          'Your booking date has passed. Choose a new booking date.',
         );
+        return;
       }
-      return;
-    }
 
-    final startAt = draft.startAt!;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final pickupDate = DateTime(startAt.year, startAt.month, startAt.day);
-    if (pickupDate.isBefore(today)) {
-      AppFeedback.showInfo(
-        context,
-        'Your booking date has passed. Choose a new booking date.',
-      );
-      return;
-    }
-
-    if (pickupDate == today &&
-        startAt.isBefore(now.add(BookingInformationCard.pickupBuffer))) {
-      final updatedStart = now.add(BookingInformationCard.pickupBuffer);
-      ref.read(bookingDraftProvider.notifier).setStartDate(updatedStart);
-      draft = ref.read(bookingDraftProvider);
-      AppFeedback.showInfo(
-        context,
-        'Today\u2019s pickup time has passed. We updated it to ${Formatters.time(updatedStart)}.',
-      );
-    }
-
-    if (requireRoute && !draft.hasRoute) {
-      if (!quiet) {
-        AppFeedback.showInfo(
-          context,
-          'Set your pickup and drop locations to continue.',
-        );
+      if (pickupDate == today &&
+          startAt.isBefore(now.add(BookingInformationCard.pickupBuffer))) {
+        final updatedStart = now.add(BookingInformationCard.pickupBuffer);
+        ref.read(bookingDraftProvider.notifier).setStartDate(updatedStart);
       }
-      return;
     }
 
     if (draft.hasRoute && !draft.isReadyToSearch) {
       AppFeedback.showInfo(
         context,
-        'Your pickup and drop are the same place. Choose a different drop location.',
+        'Your From and To locations are the same place. Choose a different drop location.',
       );
       return;
     }
 
+    context.push(AppRoutes.availableVehicles);
+  }
+
+  void _openAvailableVehicles() {
     context.push(AppRoutes.availableVehicles);
   }
 
@@ -196,14 +181,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
 
     ref.read(bookingDraftProvider.notifier).setDestination(place);
-    if (!draft.hasPeriod) {
-      AppFeedback.showSuccess(
-        context,
-        'Drop set to ${address.label}. Pick a date to find vehicles.',
-      );
-      return;
-    }
-    _continueIfReady(requireRoute: false);
+    AppFeedback.showSuccess(
+      context,
+      'Drop set to ${address.label}. Tap Search Vehicles to pick a car.',
+    );
+  }
+
+  Future<void> _clearRecentDestinations() async {
+    await ref.read(prefsStoreProvider).clearRecentDestinations();
+    if (!mounted) return;
+    setState(() {});
+    AppFeedback.showInfo(context, 'Recent destinations cleared.');
   }
 
   Future<void> _refresh() async {
@@ -244,6 +232,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       context: context,
       builder: (sheetContext) {
         final theme = Theme.of(sheetContext);
+        final appColors = sheetContext.appColors;
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -280,14 +269,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   (address) => ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: CircleAvatar(
-                      backgroundColor: AppColors.accentBlue.withValues(alpha: 0.14),
+                      backgroundColor: appColors.homeSoftBlue,
                       child: Icon(
                         address.isHome
                             ? Icons.home_rounded
                             : address.isOffice
                                 ? Icons.work_rounded
                                 : Icons.bookmark_rounded,
-                        color: AppColors.accentBlue,
+                        color: appColors.homeBlue,
                         size: 20,
                       ),
                     ),
@@ -335,13 +324,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 Row(
                   children: [
                     Icon(
-                      Icons.local_offer_rounded,
-                      size: 20,
-                      color: appColors.accentPink,
+                      Icons.directions_car_filled_rounded,
+                      size: 21,
+                      color: appColors.homeBlue,
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      'Fleet Rates & Offers',
+                      'Our Fleet & Offers',
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -350,23 +339,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Transparent daily & per-km rates across our verified fleet.',
+                  'Tap any vehicle on the Available Vehicles page to see live availability and rates.',
                   style: theme.textTheme.bodySmall,
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                const VehicleCategoryStrip(),
+                const VehicleCategoryStrip(showHeader: false),
                 const SizedBox(height: AppSpacing.lg),
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    gradient: appColors.safetyBannerGradient,
+                    color: appColors.homeSoftBlue,
                     borderRadius: BorderRadius.circular(AppRadius.lg),
                   ),
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.card_giftcard_rounded,
-                        color: Colors.white,
+                        color: appColors.homeNavy,
                         size: 22,
                       ),
                       const SizedBox(width: 12),
@@ -374,7 +363,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         child: Text(
                           'Book multi-day outstation trips with zero hidden driver fees.',
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: Colors.white,
+                            color: appColors.homeNavy,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -408,7 +397,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Your safety is our priority',
+                  'Your Safety is Our Priority',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -422,19 +411,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 const _SafetyPoint(
                   icon: Icons.verified_user_rounded,
                   title: 'Verified drivers & clean vehicles',
-                  subtitle: 'Every vehicle and driver is screened and maintained regularly.',
+                  subtitle:
+                      'Every vehicle and driver is screened and maintained regularly.',
                 ),
                 const SizedBox(height: AppSpacing.md),
                 const _SafetyPoint(
                   icon: Icons.route_rounded,
                   title: 'Live booking & trip updates',
-                  subtitle: 'Track driver allocation, arrival, and trip progress in real time.',
+                  subtitle:
+                      'Track driver allocation, arrival, and trip progress in real time.',
                 ),
                 const SizedBox(height: AppSpacing.md),
                 const _SafetyPoint(
                   icon: Icons.support_agent_rounded,
                   title: 'Direct operator support',
-                  subtitle: 'Reach our support team directly whenever you need help.',
+                  subtitle:
+                      'Reach our support team directly whenever you need help.',
                 ),
               ],
             ),
@@ -442,6 +434,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         );
       },
     );
+  }
+
+  void _openHelpSheet() {
+    showHelpGuideSheet(context, onOpenSafety: _openSafetySheet);
   }
 
   void _openMoreSheet() {
@@ -511,7 +507,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
-                    _openFleetAndOffersSheet();
+                    _openAvailableVehicles();
                   },
                 ),
               ],
@@ -524,10 +520,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final appColors = context.appColors;
     final customer = ref.watch(currentCustomerProvider);
     final draft = ref.watch(bookingDraftProvider);
     final locationState = ref.watch(currentPlaceProvider);
     final recents = ref.watch(prefsStoreProvider).recentDestinations;
+    final latestBooking = ref.watch(latestCreatedBookingProvider);
     final unreadCount = ref
         .watch(unreadNotificationCountProvider)
         .maybeWhen(data: (count) => count, orElse: () => 0);
@@ -535,12 +533,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         .watch(businessContactProvider)
         .maybeWhen(data: (contact) => contact.businessName, orElse: () => null);
 
+    // Keep the newly created booking card updated when admin confirms/assigns/pays.
+    ref.listen(bookingUpdateStreamProvider, (previous, next) {
+      final updated = next.value;
+      final current = ref.read(latestCreatedBookingProvider);
+      if (updated != null && current != null && updated.id == current.id) {
+        ref.read(latestCreatedBookingProvider.notifier).state = updated;
+      }
+    });
+
     return Scaffold(
+      backgroundColor: appColors.homeBackground,
       bottomNavigationBar: HomeBottomNav(
+        activeTab: BottomNavTab.home,
         onTapHome: _scrollToTop,
         onTapBookings: () => context.push(AppRoutes.bookings),
         onTapSupport: () => context.push(AppRoutes.support),
-        onTapMore: _openMoreSheet,
+        onTapHelp: _openHelpSheet,
       ),
       body: SafeArea(
         bottom: false,
@@ -562,7 +571,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.pageGutter,
-                    AppSpacing.md,
+                    AppSpacing.sm,
                     AppSpacing.pageGutter,
                     AppSpacing.xl,
                   ),
@@ -571,18 +580,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     children: [
                       // 1. Promo Banner Carousel
                       PromoBannerCarousel(
-                        onExplore: () {
-                          if (draft.hasPeriod) {
-                            _findVehicles();
-                          } else {
-                            _openFleetAndOffersSheet();
-                          }
-                        },
+                        onExplore: _openAvailableVehicles,
                       ),
-                      const SizedBox(height: AppSpacing.md + 2),
+                      const SizedBox(height: AppSpacing.md),
 
-                      // 2. Current Location + GPS Re-center Button
-                      LocationSelectorBar(
+                      // 2. Newly Created Booking Card (shown right after Confirm Booking)
+                      if (latestBooking != null) ...[
+                        _LatestBookingCard(
+                          booking: latestBooking,
+                          onTap: () => context.push(
+                            AppRoutes.bookingDetailsFor(latestBooking.id),
+                          ),
+                          onDismiss: () => ref
+                              .read(latestCreatedBookingProvider.notifier)
+                              .state = null,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                      ],
+
+                      // 3. Unified Booking Card
+                      BookingInformationCard(
                         pickup: draft.pickup,
                         destination: draft.destination,
                         isLocating: locationState.isLoading && draft.pickup == null,
@@ -594,6 +611,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   .read(bookingDraftProvider.notifier)
                                   .swapPickupAndDestination()
                             : null,
+                        onFindVehicles: _findVehicles,
                       ),
 
                       locationState.when(
@@ -605,12 +623,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
 
-                      const SizedBox(height: AppSpacing.md + 2),
-
-                      // 3. Booking Information Card
-                      BookingInformationCard(onFindVehicles: _findVehicles),
-
-                      const SizedBox(height: AppSpacing.lg + 2),
+                      const SizedBox(height: AppSpacing.lg),
 
                       // 4. Quick Actions Row
                       QuickActionsRow(
@@ -621,34 +634,165 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         onViewAll: _openMoreSheet,
                       ),
 
-                      const SizedBox(height: AppSpacing.lg + 2),
+                      const SizedBox(height: AppSpacing.lg),
 
-                      // 5. Recent Destinations Section
+                      // 5. Available Vehicles Showcase Card
+                      VehicleCategoryStrip(
+                        onTapViewAll: _openAvailableVehicles,
+                        onTapVehicle: (_) => _openAvailableVehicles(),
+                      ),
+
+                      const SizedBox(height: AppSpacing.lg),
+
+                      // 6. Recent Destinations Section
                       RecentDestinationsSection(
                         recents: recents,
                         onSelect: (place) {
                           ref
                               .read(bookingDraftProvider.notifier)
                               .setDestination(place);
-                          if (draft.hasPeriod) {
-                            _continueIfReady(requireRoute: false);
-                          } else {
-                            AppFeedback.showSuccess(
-                              context,
-                              'Drop set to ${place.shortAddress}. Pick a date above to continue.',
-                            );
-                          }
+                          AppFeedback.showSuccess(
+                            context,
+                            'To location set to ${place.shortAddress}. Tap Search Vehicles to continue.',
+                          );
                         },
                         onSearchDestination: _chooseDestination,
+                        onClearAll: _clearRecentDestinations,
                       ),
 
                       const SizedBox(height: AppSpacing.lg),
 
-                      // 6. Safety Priority Banner
+                      // 7. Safety Priority Banner
                       SafetyBanner(onTap: _openSafetySheet),
                     ],
                   ),
                 ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Highlighted card displaying the newly created booking on the Home screen.
+/// Tapping navigates directly to the Booking Details page.
+class _LatestBookingCard extends StatelessWidget {
+  const _LatestBookingCard({
+    required this.booking,
+    required this.onTap,
+    required this.onDismiss,
+  });
+
+  final Booking booking;
+  final VoidCallback onTap;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final appColors = context.appColors;
+
+    return Material(
+      color: theme.colorScheme.surface,
+      borderRadius: BorderRadius.circular(AppRadius.xl),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.xl),
+            border: Border.all(
+              color: appColors.homeBlue.withValues(alpha: 0.35),
+              width: 1.4,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: appColors.cardElevationShadow,
+                blurRadius: 14,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: appColors.homeNavy,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Text(
+                      booking.bookingCode,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  StatusChip(status: booking.status, compact: true),
+                  const Spacer(),
+                  IconButton(
+                    onPressed: onDismiss,
+                    tooltip: 'Dismiss',
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minHeight: 28,
+                      minWidth: 28,
+                    ),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              RouteSummary(
+                dense: true,
+                pickupAddress: booking.pickup.address,
+                destinationAddress: booking.destination.address,
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  PaymentStatusChip(status: booking.paymentStatus),
+                  const SizedBox(width: 8),
+                  Text(
+                    Formatters.money(
+                      booking.displayFare,
+                      symbol: booking.currencySymbol,
+                    ),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: appColors.homeNavy,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    'View Booking Details',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: appColors.homeBlue,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: appColors.homeBlue,
+                  ),
+                ],
               ),
             ],
           ),
@@ -681,10 +825,10 @@ class _SafetyPoint extends StatelessWidget {
           height: 36,
           width: 36,
           decoration: BoxDecoration(
-            color: appColors.accentPink.withValues(alpha: 0.14),
+            color: appColors.homeSoftBlue,
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Icon(icon, size: 19, color: appColors.accentPink),
+          child: Icon(icon, size: 19, color: appColors.homeBlue),
         ),
         const SizedBox(width: 12),
         Expanded(

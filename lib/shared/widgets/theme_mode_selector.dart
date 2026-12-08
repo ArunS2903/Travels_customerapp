@@ -47,7 +47,7 @@ class ThemeModeSelector extends ConsumerWidget {
                   boxShadow: isSelected
                       ? [
                           BoxShadow(
-                            color: appColors.accentPink.withValues(alpha: 0.25),
+                            color: appColors.homeBlue.withValues(alpha: 0.25),
                             blurRadius: 8,
                             offset: const Offset(0, 2),
                           ),

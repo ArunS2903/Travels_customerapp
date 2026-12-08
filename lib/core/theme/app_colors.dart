@@ -61,56 +61,63 @@ class AppColors {
     stops: brandGradientStops,
   );
 
-  /// Primary CTA sweep (orange -> red -> magenta -> purple), used on prominent
-  /// action buttons like "Find Available Vehicles ->".
+  /// Primary CTA sweep (deep navy -> royal blue), used on prominent
+  /// action buttons across the app.
   static const LinearGradient ctaGradient = LinearGradient(
     colors: [
-      Color(0xFFFF5E3A),
-      Color(0xFFFA1F32),
-      Color(0xFFE63199),
-      Color(0xFFAB3AD6),
+      Color(0xFF0E3473),
+      Color(0xFF0D63E5),
     ],
-    stops: [0.0, 0.34, 0.72, 1.0],
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
   );
 
-  /// Selected quick-date pill gradient (coral-red to hot pink).
+  /// Selected chip / segmented pill gradient (royal blue -> deep navy).
   static const LinearGradient chipSelectedGradient = LinearGradient(
-    colors: [Color(0xFFFF463B), Color(0xFFE91E78)],
+    colors: [Color(0xFF0D63E5), Color(0xFF0E3473)],
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
   );
 
   /// Hero promo banner gradients.
   static const LinearGradient heroBannerGradientDark = LinearGradient(
-    colors: [Color(0xFF33114A), Color(0xFF8C1457), Color(0xFFE6194C)],
-    stops: [0.0, 0.52, 1.0],
+    colors: [Color(0xFF132542), Color(0xFF1C3864), Color(0xFF254B84)],
+    stops: [0.0, 0.55, 1.0],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   static const LinearGradient heroBannerGradientLight = LinearGradient(
-    colors: [Color(0xFF511B87), Color(0xFFB3145C), Color(0xFFF01E4F)],
-    stops: [0.0, 0.52, 1.0],
+    colors: [Color(0xFFEDF4FC), Color(0xFFD8E7FA), Color(0xFFBDD4F2)],
+    stops: [0.0, 0.55, 1.0],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   /// Safety banner gradients.
   static const LinearGradient safetyBannerGradientDark = LinearGradient(
-    colors: [Color(0xFF2E1E63), Color(0xFF6B21A8), Color(0xFF8B2FC9)],
-    stops: [0.0, 0.6, 1.0],
+    colors: [Color(0xFF122F20), Color(0xFF19422C)],
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
   );
 
   static const LinearGradient safetyBannerGradientLight = LinearGradient(
-    colors: [Color(0xFF4338CA), Color(0xFF7C3AED), Color(0xFF9333EA)],
-    stops: [0.0, 0.6, 1.0],
+    colors: [Color(0xFFE8F6EC), Color(0xFFD6EEDF)],
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
   );
+
+  // --- Home travel-blue palette --------------------------------------------
+
+  static const Color homeLightBackground = Color(0xFFF2F6FC);
+  static const Color homeNavy = Color(0xFF0E3473);
+  static const Color homeNavyDark = Color(0xFF0B2A5E);
+  static const Color homeBlue = Color(0xFF0D63E5);
+  static const Color homeBlueLight = Color(0xFF4D94FF);
+  static const Color homeSoftBlue = Color(0xFFDDEBFD);
+  static const Color homeSoftBlueDark = Color(0xFF1B2D4B);
+  static const Color homeSafetyGreen = Color(0xFF137A3D);
+  static const Color homeSafetyGreenDark = Color(0xFF6EE7B7);
 
   // --- Vibrant feature accents ---------------------------------------------
 
@@ -124,80 +131,75 @@ class AppColors {
 
   // --- The interface ramp ---------------------------------------------------
 
-  /// Hue 352: the logo's red (355) pulled a little toward its pink (335), so
-  /// the ramp reads as the whole mark rather than one arc of it.
-  static const Color brand50 = Color(0xFFFFF0F2);
-  static const Color brand100 = Color(0xFFFEE1E5);
-  static const Color brand200 = Color(0xFFFDC1C9);
-  static const Color brand300 = Color(0xFFFB98A5);
-  static const Color brand400 = Color(0xFFF86276);
-  static const Color brand500 = Color(0xFFF42F49);
-  static const Color brand600 = Color(0xFFD8102B);
-  static const Color brand700 = Color(0xFFB00F25);
-  static const Color brand800 = Color(0xFF8D1122);
-  static const Color brand900 = Color(0xFF731421);
+  /// Travel-blue interface ramp matching the home and bookings design.
+  static const Color brand50 = Color(0xFFEEF4FD);
+  static const Color brand100 = Color(0xFFDCEBFC);
+  static const Color brand200 = Color(0xFFBBD7FA);
+  static const Color brand300 = Color(0xFF8ABAF5);
+  static const Color brand400 = Color(0xFF4D94FF);
+  static const Color brand500 = Color(0xFF1A73E8);
+  static const Color brand600 = Color(0xFF0D63E5);
+  static const Color brand700 = Color(0xFF0E3473);
+  static const Color brand800 = Color(0xFF0B2A5E);
+  static const Color brand900 = Color(0xFF081F47);
 
-  /// The primary brand colour for interface use. 5.21:1 on white.
+  /// The primary brand colour for interface use (royal blue, 5.4:1 on white).
   static const Color brand = brand600;
 
-  /// For text and icons that need more contrast than [brand]. 7.14:1 on white.
+  /// For text, headings and primary buttons that need deep contrast (11.7:1 on white).
   static const Color brandDark = brand700;
 
   /// The brand on a dark surface, where [brand] would be too heavy.
-  static const Color brandOnDark = brand300;
+  static const Color brandOnDark = brand400;
 
   /// Tinted fills: a selected chip, a highlighted row, an info strip.
-  static const Color brandSoft = brand50;
+  static const Color brandSoft = brand100;
   static const Color brandSoftBorder = brand200;
 
   // --- Structure ------------------------------------------------------------
 
-  /// Headers, body text and the map route line. Deliberately near-black rather
-  /// than a tinted charcoal: a long address list set in brand-tinted grey is
-  /// tiring, and the colour is doing no work there.
-  static const Color ink = Color(0xFF14181F);
-  static const Color inkSoft = Color(0xFF232935);
-  static const Color inkMuted = Color(0xFF3A4252);
+  /// Headers, body text and the map route line.
+  static const Color ink = Color(0xFF0E254D);
+  static const Color inkSoft = Color(0xFF1E365C);
+  static const Color inkMuted = Color(0xFF3A4E6E);
 
   // --- Light scheme ---------------------------------------------------------
 
-  static const Color lightBackground = Color(0xFFF6F5FA);
+  static const Color lightBackground = Color(0xFFF2F6FC);
   static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightSurfaceAlt = Color(0xFFF1EFF7);
-  static const Color lightBorder = Color(0xFFE4E0EE);
-  static const Color lightTextPrimary = Color(0xFF14121D);
-  static const Color lightTextSecondary = Color(0xFF5D576E);
-  static const Color lightTextTertiary = Color(0xFF8C859E);
+  static const Color lightSurfaceAlt = Color(0xFFF5F8FD);
+  static const Color lightBorder = Color(0xFFDCE5F2);
+  static const Color lightTextPrimary = Color(0xFF0E254D);
+  static const Color lightTextSecondary = Color(0xFF536480);
+  static const Color lightTextTertiary = Color(0xFF7D8DA6);
 
   // --- Dark scheme ----------------------------------------------------------
 
-  static const Color darkBackground = Color(0xFF0A090F);
-  static const Color darkSurface = Color(0xFF15121C);
-  static const Color darkSurfaceAlt = Color(0xFF1E1A28);
-  static const Color darkBorder = Color(0xFF2B2538);
-  static const Color darkTextPrimary = Color(0xFFF6F4FA);
-  static const Color darkTextSecondary = Color(0xFFA7A0B5);
-  static const Color darkTextTertiary = Color(0xFF736C82);
+  static const Color darkBackground = Color(0xFF0A101D);
+  static const Color darkSurface = Color(0xFF121B2E);
+  static const Color darkSurfaceAlt = Color(0xFF1A2640);
+  static const Color darkBorder = Color(0xFF28395C);
+  static const Color darkTextPrimary = Color(0xFFF1F5FC);
+  static const Color darkTextSecondary = Color(0xFF9EB0CC);
+  static const Color darkTextTertiary = Color(0xFF6B7E9E);
 
   // --- Semantic -------------------------------------------------------------
 
   /// Status colours stay outside the brand ramp on purpose. "Paid" in green
-  /// and "cancelled" in red have to mean those things at a glance, and they
-  /// cannot if the whole screen is already pink.
+  /// and "cancelled" in red have to mean those things at a glance.
   static const Color success = Color(0xFF1B9E5A);
   static const Color successSoft = Color(0xFFE3F6EC);
   static const Color warning = Color(0xFFCF8100);
   static const Color warningSoft = Color(0xFFFDF2DC);
 
-  /// Destructive actions. Distinct from [logoRed] and from [brand], because an
-  /// irreversible action must not look like a branded one.
+  /// Destructive actions.
   static const Color danger = Color(0xFFC62828);
   static const Color dangerSoft = Color(0xFFFBE9E9);
-  static const Color info = Color(0xFF2563C7);
-  static const Color infoSoft = Color(0xFFE6EEFB);
+  static const Color info = Color(0xFF0D63E5);
+  static const Color infoSoft = Color(0xFFE5EFFD);
 
   /// Route polyline on the map, and the two end pins.
   static const Color route = brand600;
   static const Color pickupPin = Color(0xFF1B9E5A);
-  static const Color destinationPin = brand600;
+  static const Color destinationPin = danger;
 }

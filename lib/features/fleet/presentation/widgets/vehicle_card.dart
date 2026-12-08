@@ -2,57 +2,85 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../shared/widgets/app_network_image.dart';
 import '../../../../shared/widgets/status_chip.dart';
 import '../../models/fleet_vehicle.dart';
 
-/// One vehicle in the available-vehicles list: its cover photo and the few
-/// facts somebody chooses on.
-///
-/// Only the basics are here on purpose - the photo, the name, seats, fuel,
-/// transmission and what it costs for the chosen dates. Everything else (the
-/// full gallery, the feature list, the description, the deposit) lives on the
-/// details screen, because a list of eight vehicles each showing everything is
-/// a list nobody can compare.
+/// Explicit availability status displayed on vehicle cards and details.
+enum VehicleAvailabilityState {
+  available('Available', Icons.check_circle_rounded),
+  alreadyBooked('Already Booked', Icons.event_busy_rounded),
+  underMaintenance('Under Maintenance', Icons.build_rounded);
+
+  const VehicleAvailabilityState(this.label, this.icon);
+
+  final String label;
+  final IconData icon;
+
+  Color get color {
+    switch (this) {
+      case available:
+        return AppColors.success;
+      case alreadyBooked:
+        return AppColors.danger;
+      case underMaintenance:
+        return AppColors.warning;
+    }
+  }
+
+  Color get softColor {
+    switch (this) {
+      case available:
+        return AppColors.successSoft;
+      case alreadyBooked:
+        return AppColors.dangerSoft;
+      case underMaintenance:
+        return AppColors.warningSoft;
+    }
+  }
+}
+
+/// One vehicle in the fleet list: its cover photo, availability status
+/// (Available / Already Booked / Under Maintenance), specs, and rate.
 class VehicleCard extends StatelessWidget {
   const VehicleCard({
     super.key,
     required this.vehicle,
     required this.days,
     required this.onTap,
+    this.availabilityState = VehicleAvailabilityState.available,
     this.onBook,
     this.isSelected = false,
   });
 
   final FleetVehicle vehicle;
 
-  /// Billable days for the chosen period, so the card can show the total for
-  /// the hire rather than only a daily rate the customer has to multiply.
+  /// Billable days for the chosen period, or 0 when no period is chosen yet.
   final int days;
 
   final VoidCallback onTap;
-
-  /// Books this vehicle straight from the list. Null hides the button, which
-  /// is what the selection flow wants when the details screen is the next step.
+  final VehicleAvailabilityState availabilityState;
   final VoidCallback? onBook;
-
   final bool isSelected;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final appColors = context.appColors;
     final symbol = vehicle.currencySymbol;
-    final total = vehicle.pricePerDay * days;
+    final hasPeriod = days > 0;
+    final displayPrice = hasPeriod ? vehicle.pricePerDay * days : vehicle.pricePerDay;
 
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         side: BorderSide(
-          color: isSelected ? AppColors.brand : theme.colorScheme.outline,
-          width: isSelected ? 1.6 : 1,
+          color: isSelected ? appColors.homeBlue : theme.colorScheme.outline,
+          width: isSelected ? 1.8 : 1,
         ),
       ),
       child: InkWell(
@@ -63,7 +91,7 @@ class VehicleCard extends StatelessWidget {
             Stack(
               children: [
                 SizedBox(
-                  height: 160,
+                  height: 164,
                   width: double.infinity,
                   child: AppNetworkImage(
                     url: vehicle.coverUrl,
@@ -74,9 +102,9 @@ class VehicleCard extends StatelessWidget {
                   left: AppSpacing.sm,
                   top: AppSpacing.sm,
                   child: _OverlayChip(
-                    icon: Icons.verified_rounded,
-                    label: 'Available',
-                    color: AppColors.success,
+                    icon: availabilityState.icon,
+                    label: availabilityState.label,
+                    color: availabilityState.color,
                   ),
                 ),
                 if (vehicle.photoUrls.length > 1)
@@ -86,7 +114,7 @@ class VehicleCard extends StatelessWidget {
                     child: _OverlayChip(
                       icon: Icons.photo_library_rounded,
                       label: '${vehicle.photoUrls.length} photos',
-                      color: Colors.black.withValues(alpha: 0.6),
+                      color: Colors.black.withValues(alpha: 0.65),
                     ),
                   ),
               ],
@@ -106,7 +134,10 @@ class VehicleCard extends StatelessWidget {
                           children: [
                             Text(
                               vehicle.name,
-                              style: theme.textTheme.titleSmall,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: appColors.homeNavy,
+                                fontWeight: FontWeight.w800,
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -125,13 +156,16 @@ class VehicleCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text(
-                            Formatters.money(total, symbol: symbol),
-                            style: theme.textTheme.titleMedium,
+                            Formatters.money(displayPrice, symbol: symbol),
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: appColors.homeNavy,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                           Text(
-                            days == 1
-                                ? 'for 1 day'
-                                : 'for $days days',
+                            hasPeriod
+                                ? (days == 1 ? 'for 1 day' : 'for $days days')
+                                : 'per day',
                             style: theme.textTheme.labelSmall,
                           ),
                         ],
@@ -162,7 +196,7 @@ class VehicleCard extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          '${Formatters.money(vehicle.pricePerDay, symbol: symbol)} per day'
+                          '${Formatters.money(vehicle.pricePerDay, symbol: symbol)}/day'
                           '${vehicle.securityDeposit > 0 ? '  |  ${Formatters.money(vehicle.securityDeposit, symbol: symbol)} deposit' : ''}',
                           style: theme.textTheme.labelSmall,
                         ),
@@ -172,8 +206,18 @@ class VehicleCard extends StatelessWidget {
                       else
                         Row(
                           children: [
-                            Text('View details', style: theme.textTheme.labelMedium),
-                            const Icon(Icons.chevron_right_rounded, size: 18),
+                            Text(
+                              'View details',
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: appColors.homeBlue,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                              color: appColors.homeBlue,
+                            ),
                           ],
                         ),
                     ],
@@ -188,7 +232,7 @@ class VehicleCard extends StatelessWidget {
   }
 }
 
-/// A small label over a photo. Dark enough to stay legible on any image.
+/// A small label over a photo.
 class _OverlayChip extends StatelessWidget {
   const _OverlayChip({required this.icon, required this.label, required this.color});
 
@@ -206,6 +250,7 @@ class _OverlayChip extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm + 2, vertical: 4),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(icon, size: 12, color: Colors.white),
             const SizedBox(width: 4),
@@ -213,7 +258,7 @@ class _OverlayChip extends StatelessWidget {
               label,
               style: const TextStyle(
                 fontSize: 11,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
                 color: Colors.white,
               ),
             ),

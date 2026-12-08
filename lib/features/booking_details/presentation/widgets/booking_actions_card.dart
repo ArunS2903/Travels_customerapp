@@ -182,7 +182,7 @@ class _ActionTile extends StatelessWidget {
                   : ShaderMask(
                       blendMode: BlendMode.srcIn,
                       shaderCallback: (bounds) =>
-                          AppColors.brandGradient.createShader(bounds),
+                          AppColors.ctaGradient.createShader(bounds),
                       child: Icon(icon, size: 26, color: Colors.white),
                     ),
             ),

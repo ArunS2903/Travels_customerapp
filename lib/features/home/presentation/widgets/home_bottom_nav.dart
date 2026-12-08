@@ -3,21 +3,24 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 
-/// Fixed bottom navigation bar matching the Home / Bookings / Support / More
-/// layout with a highlighted active pill.
+enum BottomNavTab { home, bookings, support, help }
+
+/// Fixed bottom navigation bar with Home / Bookings / Support / Help.
 class HomeBottomNav extends StatelessWidget {
   const HomeBottomNav({
     super.key,
     required this.onTapHome,
     required this.onTapBookings,
     required this.onTapSupport,
-    required this.onTapMore,
+    required this.onTapHelp,
+    this.activeTab = BottomNavTab.home,
   });
 
   final VoidCallback onTapHome;
   final VoidCallback onTapBookings;
   final VoidCallback onTapSupport;
-  final VoidCallback onTapMore;
+  final VoidCallback onTapHelp;
+  final BottomNavTab activeTab;
 
   @override
   Widget build(BuildContext context) {
@@ -28,23 +31,20 @@ class HomeBottomNav extends StatelessWidget {
     return Container(
       padding: EdgeInsets.fromLTRB(
         10,
-        8,
+        6,
         10,
-        8 + bottomPadding,
+        4 + bottomPadding,
       ),
       decoration: BoxDecoration(
         color: appColors.navBarBackground,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(AppRadius.xl),
-        ),
         border: Border(
           top: BorderSide(color: theme.colorScheme.outline),
         ),
         boxShadow: [
           BoxShadow(
             color: appColors.cardElevationShadow,
-            blurRadius: 16,
-            offset: const Offset(0, -4),
+            blurRadius: 14,
+            offset: const Offset(0, -3),
           ),
         ],
       ),
@@ -54,7 +54,7 @@ class HomeBottomNav extends StatelessWidget {
             child: _NavItem(
               icon: Icons.home_rounded,
               label: 'Home',
-              isActive: true,
+              isActive: activeTab == BottomNavTab.home,
               onTap: onTapHome,
             ),
           ),
@@ -62,7 +62,7 @@ class HomeBottomNav extends StatelessWidget {
             child: _NavItem(
               icon: Icons.event_note_rounded,
               label: 'Bookings',
-              isActive: false,
+              isActive: activeTab == BottomNavTab.bookings,
               onTap: onTapBookings,
             ),
           ),
@@ -70,16 +70,16 @@ class HomeBottomNav extends StatelessWidget {
             child: _NavItem(
               icon: Icons.headset_mic_rounded,
               label: 'Support',
-              isActive: false,
+              isActive: activeTab == BottomNavTab.support,
               onTap: onTapSupport,
             ),
           ),
           Expanded(
             child: _NavItem(
-              icon: Icons.more_horiz_rounded,
-              label: 'More',
-              isActive: false,
-              onTap: onTapMore,
+              icon: Icons.help_outline_rounded,
+              label: 'Help',
+              isActive: activeTab == BottomNavTab.help,
+              onTap: onTapHelp,
             ),
           ),
         ],
@@ -106,30 +106,23 @@ class _NavItem extends StatelessWidget {
     final theme = Theme.of(context);
     final appColors = context.appColors;
 
-    final activeColor = appColors.accentPink;
+    final activeColor = appColors.homeBlue;
     final inactiveColor = theme.colorScheme.onSurfaceVariant;
 
     return Material(
       color: Colors.transparent,
-      borderRadius: BorderRadius.circular(AppRadius.lg),
+      borderRadius: BorderRadius.circular(AppRadius.md),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-          decoration: isActive
-              ? BoxDecoration(
-                  color: appColors.navActivePill,
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                  border: Border.all(color: appColors.navActiveBorder),
-                )
-              : null,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 6, bottom: 2),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
                 icon,
-                size: 22,
+                size: 24,
                 color: isActive ? activeColor : inactiveColor,
               ),
               const SizedBox(height: 3),
@@ -142,6 +135,16 @@ class _NavItem extends StatelessWidget {
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 4),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                height: 2.5,
+                width: isActive ? 42 : 0,
+                decoration: BoxDecoration(
+                  color: isActive ? activeColor : Colors.transparent,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
               ),
             ],
           ),
