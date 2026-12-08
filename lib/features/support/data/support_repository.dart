@@ -120,39 +120,18 @@ class ServerCapabilities {
       paymentNeedsVerification: features['paymentNeedsVerification'] as bool? ?? false,
       upiPayeeVpa: upi['vpa'] as String?,
       upiPayeeName: upi['name'] as String?,
-      paymentMethods: _stringList(json['paymentMethods'], fallback: const ['Cash']),
+      paymentMethods: _stringList(json['paymentMethods']),
       cancellationReasons: _stringList(json['cancellationReasons']),
       otpLength: (otp['length'] as num?)?.toInt() ?? 6,
       otpResendCooldownSeconds: (otp['resendCooldownSeconds'] as num?)?.toInt() ?? 30,
       smsOtp: features['smsOtp'] as bool? ?? false,
       routeAccurateDistances: features['routeAccurateDistances'] as bool? ?? false,
       pushNotifications: features['pushNotifications'] as bool? ?? false,
-      scheduledBookings: features['scheduledBookings'] as bool? ?? true,
+      scheduledBookings: features['scheduledBookings'] as bool? ?? false,
     );
   }
 
-  /// Used before the config call returns, and if it fails. Deliberately
-  /// pessimistic about optional features.
-  static const ServerCapabilities fallback = ServerCapabilities(
-    paymentMethods: ['Cash'],
-    cancellationReasons: [
-      'Driver is taking too long',
-      'Booked by mistake',
-      'Found another ride',
-      'Plans changed',
-      'Wrong pickup location',
-      'Other',
-    ],
-    otpLength: 6,
-    otpResendCooldownSeconds: 30,
-    smsOtp: false,
-    routeAccurateDistances: false,
-    pushNotifications: false,
-    scheduledBookings: true,
-  );
-
-  static List<String> _stringList(Object? raw, {List<String> fallback = const []}) {
-    if (raw is List && raw.isNotEmpty) return raw.map((item) => '$item').toList();
-    return fallback;
-  }
+  static List<String> _stringList(Object? raw) => raw is List
+      ? raw.whereType<String>().where((value) => value.trim().isNotEmpty).toList()
+      : const [];
 }

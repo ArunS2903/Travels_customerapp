@@ -9,16 +9,15 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../shared/widgets/app_page_header.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/help_sheet.dart';
+import '../../../shared/widgets/notification_action.dart';
 import '../../../shared/widgets/section_card.dart';
 import '../../../shared/widgets/state_views.dart';
 import '../../../shared/widgets/status_chip.dart';
-import '../../authentication/providers/auth_controller.dart';
 import '../../booking_details/models/booking.dart';
 import '../../home/presentation/widgets/home_bottom_nav.dart';
-import '../../home/presentation/widgets/promo_banner_carousel.dart';
-import '../../home/presentation/widgets/safety_banner.dart';
 import '../../notifications/providers/notification_providers.dart';
 import '../../realtime/socket_service.dart';
 import '../providers/booking_history_providers.dart';
@@ -46,7 +45,6 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen> {
   @override
   Widget build(BuildContext context) {
     final appColors = context.appColors;
-    final customer = ref.watch(currentCustomerProvider);
     final unreadCount = ref
         .watch(unreadNotificationCountProvider)
         .maybeWhen(data: (count) => count, orElse: () => 0);
@@ -56,7 +54,7 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen> {
     final completedState = ref.watch(bookingListProvider(BookingTab.completed));
     final cancelledState = ref.watch(bookingListProvider(BookingTab.cancelled));
 
-    final counts = <BookingTab, int>{
+    final counts = <BookingTab, int?>{
       BookingTab.upcoming: upcomingState.total,
       BookingTab.completed: completedState.total,
       BookingTab.cancelled: cancelledState.total,
@@ -70,6 +68,20 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen> {
 
     return Scaffold(
       backgroundColor: appColors.homeBackground,
+      appBar: AppPageHeader(
+        title: const Text('My bookings'),
+        actions: [
+          NotificationAction(
+            unreadCount: unreadCount,
+            onPressed: () => context.push(AppRoutes.notifications),
+          ),
+          IconButton(
+            tooltip: 'Profile',
+            onPressed: () => context.push(AppRoutes.profile),
+            icon: const Icon(Icons.person_outline_rounded),
+          ),
+        ],
+      ),
       bottomNavigationBar: HomeBottomNav(
         activeTab: BottomNavTab.bookings,
         onTapHome: () => context.go(AppRoutes.home),
@@ -78,22 +90,10 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen> {
         onTapHelp: () => showHelpGuideSheet(context),
       ),
       body: SafeArea(
+        top: false,
         bottom: false,
         child: Column(
           children: [
-            _BookingsTopBar(
-              initials: Formatters.initials(customer?.fullName),
-              unreadCount: unreadCount,
-              onBack: () {
-                if (context.canPop()) {
-                  context.pop();
-                } else {
-                  context.go(AppRoutes.home);
-                }
-              },
-              onTapNotifications: () => context.push(AppRoutes.notifications),
-              onTapProfile: () => context.push(AppRoutes.profile),
-            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.pageGutter,
@@ -103,7 +103,6 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen> {
               ),
               child: Column(
                 children: [
-                  const _BookingsTrustBanner(),
                   const SizedBox(height: AppSpacing.md),
                   _SegmentedTabBar(
                     selected: _selectedTab,
@@ -126,221 +125,6 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen> {
   }
 }
 
-class _BookingsTopBar extends StatelessWidget {
-  const _BookingsTopBar({
-    required this.initials,
-    required this.unreadCount,
-    required this.onBack,
-    required this.onTapNotifications,
-    required this.onTapProfile,
-  });
-
-  final String initials;
-  final int unreadCount;
-  final VoidCallback onBack;
-  final VoidCallback onTapNotifications;
-  final VoidCallback onTapProfile;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final appColors = context.appColors;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, AppSpacing.sm, AppSpacing.pageGutter, AppSpacing.xs),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: onBack,
-            tooltip: 'Back',
-            icon: Icon(
-              Icons.arrow_back_rounded,
-              color: appColors.homeNavy,
-            ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'My Bookings',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: appColors.homeNavy,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 20,
-                  ),
-                ),
-                Text(
-                  'Your Travel History',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            onPressed: onTapNotifications,
-            tooltip: 'Notifications',
-            icon: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Icon(
-                  Icons.notifications_none_rounded,
-                  size: 27,
-                  color: appColors.homeNavy,
-                ),
-                if (unreadCount > 0)
-                  Positioned(
-                    right: -4,
-                    top: -4,
-                    child: Container(
-                      constraints: const BoxConstraints(
-                        minWidth: 17,
-                        minHeight: 17,
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.logoRed,
-                        shape: unreadCount > 9
-                            ? BoxShape.rectangle
-                            : BoxShape.circle,
-                        borderRadius: unreadCount > 9
-                            ? BorderRadius.circular(AppRadius.pill)
-                            : null,
-                        border: Border.all(
-                          color: theme.scaffoldBackgroundColor,
-                          width: 1.5,
-                        ),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        unreadCount > 99 ? '99+' : '$unreadCount',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w800,
-                          height: 1,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 2),
-          InkWell(
-            onTap: onTapProfile,
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            child: Container(
-              height: 36,
-              width: 36,
-              decoration: BoxDecoration(
-                color: appColors.homeBlue,
-                shape: BoxShape.circle,
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                initials,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BookingsTrustBanner extends StatelessWidget {
-  const _BookingsTrustBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final appColors = context.appColors;
-    final isDark = theme.brightness == Brightness.dark;
-    final headlineColor = isDark ? Colors.white : AppColors.homeNavy;
-
-    return Container(
-      height: 110,
-      decoration: BoxDecoration(
-        gradient: appColors.heroBannerGradient,
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.12)
-              : const Color(0xFFD2E2F6),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: appColors.cardElevationShadow,
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: CustomPaint(
-              painter: PromoHighwayBackdropPainter(isDark: isDark),
-            ),
-          ),
-          const Positioned(
-            right: 6,
-            bottom: 4,
-            width: 146,
-            height: 82,
-            child: PromoSedanIllustration(),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 18, 138, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  'Safe Journey...',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: headlineColor.withValues(alpha: 0.85),
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Always with PP Travels',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: headlineColor,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 16,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 6),
-                Container(
-                  height: 3,
-                  width: 96,
-                  decoration: BoxDecoration(
-                    color: appColors.homeBlue,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _SegmentedTabBar extends StatelessWidget {
   const _SegmentedTabBar({
     required this.selected,
@@ -349,7 +133,7 @@ class _SegmentedTabBar extends StatelessWidget {
   });
 
   final BookingTab selected;
-  final Map<BookingTab, int> counts;
+  final Map<BookingTab, int?> counts;
   final ValueChanged<BookingTab> onSelect;
 
   IconData _iconFor(BookingTab tab) {
@@ -385,7 +169,7 @@ class _SegmentedTabBar extends StatelessWidget {
         children: List.generate(BookingTab.values.length, (index) {
           final tab = BookingTab.values[index];
           final isSelected = tab == selected;
-          final count = counts[tab] ?? 0;
+          final count = counts[tab];
 
           return Expanded(
             child: GestureDetector(
@@ -424,12 +208,12 @@ class _SegmentedTabBar extends StatelessWidget {
                                       ? Colors.white
                                       : appColors.homeNavy,
                                   fontWeight: FontWeight.w700,
-                                  fontSize: 12.5,
+                                  fontSize: 11.5,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
-                              Text(
+                              if (count != null) Text(
                                 '($count)',
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: isSelected
@@ -555,7 +339,6 @@ class _BookingTabViewState extends ConsumerState<_BookingTabView> {
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
-            const SafetyBanner(),
           ],
         ),
       );
@@ -583,7 +366,6 @@ class _BookingTabViewState extends ConsumerState<_BookingTabView> {
                   total: state.total,
                   onLoadMore: controller.loadMore,
                 ),
-                const SafetyBanner(),
               ],
             );
           }
@@ -817,7 +599,7 @@ class _BookingCard extends StatelessWidget {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text(
+                          if (booking.displayFare != null) Text(
                             Formatters.money(
                               booking.displayFare,
                               symbol: booking.currencySymbol,
@@ -886,7 +668,7 @@ class _BookingCard extends StatelessWidget {
                           label: Text(
                             isPast ? 'View Details' : 'View Details',
                             style: const TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -915,7 +697,7 @@ class _BookingCard extends StatelessWidget {
                           label: Text(
                             isPast ? 'Book Again' : 'Track Booking',
                             style: const TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -1059,7 +841,7 @@ class _ListFooter extends StatelessWidget {
 
   final bool isLoadingMore;
   final bool hasMore;
-  final int total;
+  final int? total;
   final VoidCallback onLoadMore;
 
   @override
@@ -1092,6 +874,7 @@ class _ListFooter extends StatelessWidget {
       );
     }
 
+    if (total == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
       child: Center(

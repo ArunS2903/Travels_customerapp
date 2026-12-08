@@ -24,7 +24,7 @@ class BookingDraft {
     this.endAt,
     this.vehicle,
     this.quote,
-    this.paymentMethod = PaymentMethod.cash,
+    this.preferredPaymentMethod,
     this.specialInstructions,
     this.idempotencyKey,
     this.quotedAt,
@@ -48,7 +48,19 @@ class BookingDraft {
   /// car is free for it. The app never computes a total of its own.
   final HireQuote? quote;
 
-  final PaymentMethod paymentMethod;
+  final PaymentMethod? preferredPaymentMethod;
+
+  List<PaymentMethod> get offeredPaymentMethods => (quote?.paymentMethods ?? const <String>[])
+      .map(PaymentMethod.fromApi)
+      .where((method) => method.isOfferedForHire)
+      .toSet()
+      .toList();
+
+  PaymentMethod? get paymentMethod {
+    final offered = offeredPaymentMethods;
+    if (offered.contains(preferredPaymentMethod)) return preferredPaymentMethod;
+    return offered.firstOrNull;
+  }
   final String? specialInstructions;
 
   /// Generated once per booking attempt and reused across every retry, so a
@@ -84,7 +96,7 @@ class BookingDraft {
   /// Whether the confirmation screen has everything it needs. The quote must
   /// say the vehicle is still free - a stale "available" is not enough.
   bool get isReadyToConfirm =>
-      isReadyToSearch && vehicle != null && quote != null && quote!.isAvailable;
+      isReadyToSearch && vehicle != null && quote?.isAvailable == true && paymentMethod != null;
 
   /// Billable days, from the period. Shown while the customer picks dates,
   /// before any quote exists; the charged figure is always `quote.days`.
@@ -122,7 +134,7 @@ class BookingDraft {
         endAt: endAt ?? this.endAt,
         vehicle: clearVehicle ? null : (vehicle ?? this.vehicle),
         quote: clearVehicle ? null : (quote ?? this.quote),
-        paymentMethod: paymentMethod ?? this.paymentMethod,
+        preferredPaymentMethod: paymentMethod ?? preferredPaymentMethod,
         specialInstructions:
             clearInstructions ? null : (specialInstructions ?? this.specialInstructions),
         idempotencyKey: clearVehicle ? null : (idempotencyKey ?? this.idempotencyKey),
@@ -168,7 +180,7 @@ class BookingDraftController extends StateNotifier<BookingDraft> {
       destination: state.destination,
       startAt: startAt,
       endAt: endAt,
-      paymentMethod: state.paymentMethod,
+      preferredPaymentMethod: state.preferredPaymentMethod,
       specialInstructions: state.specialInstructions,
     );
   }

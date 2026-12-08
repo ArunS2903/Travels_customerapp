@@ -4,21 +4,21 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 
-/// Quick Actions row: Save Home & Office, My Bookings, Support, Offers & Discounts.
+/// Quick Actions row: Save Home & Office, My Bookings, Support, Fleet.
 class QuickActionsRow extends StatelessWidget {
   const QuickActionsRow({
     super.key,
     required this.onSavedPlaces,
     required this.onBookings,
     required this.onSupport,
-    required this.onOffers,
+    required this.onFleet,
     required this.onViewAll,
   });
 
   final VoidCallback onSavedPlaces;
   final VoidCallback onBookings;
   final VoidCallback onSupport;
-  final VoidCallback onOffers;
+  final VoidCallback onFleet;
   final VoidCallback onViewAll;
 
   @override
@@ -51,10 +51,10 @@ class QuickActionsRow extends StatelessWidget {
         onTap: onSupport,
       ),
       (
-        icon: Icons.card_giftcard_rounded,
+        icon: Icons.directions_car_outlined,
         accent: AppColors.accentAmber,
-        label: 'Offers &\nDiscounts',
-        onTap: onOffers,
+        label: 'View Fleet',
+        onTap: onFleet,
       ),
     ];
 
@@ -85,7 +85,7 @@ class QuickActionsRow extends StatelessWidget {
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: appColors.homeBlue,
                         fontWeight: FontWeight.w700,
-                        fontSize: 13,
+                        fontSize: 12,
                       ),
                     ),
                     const SizedBox(width: 4),

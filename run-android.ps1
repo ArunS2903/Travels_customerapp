@@ -1,11 +1,27 @@
 param(
+    # Explicit API base URL, including the /api/v1 prefix. Overrides both the
+    # app's own configured default and -Auto.
     [string]$ApiBaseUrl,
-    [string]$DeviceId
+    [string]$DeviceId,
+    # Work out a base URL from the device: the emulator host alias, USB reverse
+    # forwarding, or this PC's LAN address. Without this the app's compiled-in
+    # AppConfig.apiBaseUrl is used, which is the configured dev server.
+    [switch]$Auto
 )
 
 $ErrorActionPreference = 'Stop'
 $appRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $propertiesPath = Join-Path $appRoot 'android\local.properties'
+
+$gradleCache = Join-Path $appRoot '.build\gradle-user-home'
+$gradleTemp = Join-Path $appRoot '.build\gradle-temp'
+if (-not $env:GRADLE_USER_HOME -and (Test-Path -LiteralPath $gradleCache -PathType Container)) {
+    $env:GRADLE_USER_HOME = $gradleCache
+}
+if (Test-Path -LiteralPath $gradleTemp -PathType Container) {
+    $env:TEMP = $gradleTemp
+    $env:TMP = $gradleTemp
+}
 
 if (-not (Test-Path $propertiesPath)) {
     throw "Missing $propertiesPath. Open the Flutter project once in Android Studio or set flutter.sdk in local.properties."
@@ -50,7 +66,7 @@ try {
         $device = $androidDevices[0]
     }
 
-    if (-not $ApiBaseUrl) {
+    if (-not $ApiBaseUrl -and $Auto) {
         if ($device.emulator) {
             $ApiBaseUrl = 'http://10.0.2.2:5000/api/v1'
         } else {
@@ -77,8 +93,17 @@ try {
         }
     }
 
-    Write-Host "Running on $($device.name) using API $ApiBaseUrl"
-    & $flutter run -d $device.id --dart-define="API_BASE_URL=$ApiBaseUrl"
+    if ($ApiBaseUrl) {
+        Write-Host "Running on $($device.name) using API $ApiBaseUrl"
+        & $flutter run -d $device.id --dart-define="API_BASE_URL=$ApiBaseUrl"
+    } else {
+        # No override: the app uses AppConfig.apiBaseUrl, the configured
+        # development server. Passing nothing is deliberate, so the one place
+        # that owns the URL stays the one place that decides it.
+        Write-Host "Running on $($device.name) using the app's configured API base URL"
+        Write-Host 'Pass -ApiBaseUrl <url> to override, or -Auto to detect one from the device.'
+        & $flutter run -d $device.id
+    }
     exit $LASTEXITCODE
 } finally {
     Pop-Location

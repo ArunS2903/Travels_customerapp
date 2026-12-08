@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../authentication/providers/auth_controller.dart';
 import '../../booking_details/data/booking_repository.dart';
 import '../../booking_details/models/booking.dart';
 import 'booking_draft_controller.dart';
@@ -69,8 +70,9 @@ class BookingCreationController extends StateNotifier<BookingCreationState> {
 
     final period = draft.period;
     final vehicle = draft.vehicle;
+    final paymentMethod = draft.paymentMethod;
 
-    if (!draft.isReadyToConfirm || period == null || vehicle == null) {
+    if (!draft.isReadyToConfirm || period == null || vehicle == null || paymentMethod == null) {
       state = state.copyWith(
         error: const ApiException(
           message: 'Something is missing from this booking. Please check and try again.',
@@ -92,7 +94,7 @@ class BookingCreationController extends StateNotifier<BookingCreationState> {
             endAt: period.endAt,
             pickup: draft.pickup!,
             destination: draft.destination!,
-            paymentMethod: draft.paymentMethod,
+            paymentMethod: paymentMethod,
             idempotencyKey: idempotencyKey,
             specialInstructions: draft.specialInstructions,
           );
@@ -101,11 +103,6 @@ class BookingCreationController extends StateNotifier<BookingCreationState> {
         booking: result.booking,
         wasDeduplicated: result.wasDeduplicated,
       );
-
-      // Remember the payment choice for next time.
-      await _ref
-          .read(prefsStoreProvider)
-          .setLastPaymentMethod(draft.paymentMethod.apiValue);
 
       return result.booking;
     } on Object catch (error) {
@@ -125,4 +122,7 @@ final bookingCreationProvider =
 
 /// Holds the most recently created booking so the Home screen can display it
 /// immediately after confirmation and link to Booking Details.
-final latestCreatedBookingProvider = StateProvider<Booking?>((ref) => null);
+final latestCreatedBookingProvider = StateProvider<Booking?>((ref) {
+  ref.watch(currentCustomerProvider.select((customer) => customer?.id));
+  return null;
+});

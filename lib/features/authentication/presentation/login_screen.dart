@@ -17,6 +17,7 @@ import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/otp_input.dart';
 import '../../../shared/widgets/primary_button.dart';
+import '../../../shared/widgets/section_card.dart';
 import '../models/auth_session.dart';
 import '../providers/auth_controller.dart';
 import 'otp_screen.dart';
@@ -397,9 +398,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const AppLogo(size: 58),
+                    Container(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(AppRadius.xl),
+                        border: Border.all(
+                          color: theme.colorScheme.outlineVariant,
+                        ),
+                      ),
+                      child: const AppLogo(size: 48),
+                    ),
                     const SizedBox(height: AppSpacing.xl),
-                    Text('Welcome back', style: theme.textTheme.headlineMedium),
+                    Text('Welcome back', style: theme.textTheme.displaySmall),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
                       businessName == null
@@ -411,39 +422,49 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                     ),
                     const SizedBox(height: AppSpacing.xxl),
 
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                      ),
-                      child: TabBar(
-                        controller: _tabController,
-                        dividerColor: Colors.transparent,
-                        indicatorSize: TabBarIndicatorSize.tab,
-                        indicator: BoxDecoration(
-                          color: theme.colorScheme.surface,
-                          borderRadius: BorderRadius.circular(AppRadius.md),
-                          border: Border.all(color: theme.colorScheme.outline),
-                        ),
-                        tabs: const [
-                          Tab(text: 'Password'),
-                          Tab(text: 'Email a code'),
+                    SectionCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(AppRadius.md),
+                            ),
+                            child: TabBar(
+                              controller: _tabController,
+                              dividerColor: Colors.transparent,
+                              indicatorSize: TabBarIndicatorSize.tab,
+                              indicator: BoxDecoration(
+                                color: theme.colorScheme.surface,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.md,
+                                ),
+                                border: Border.all(
+                                  color: theme.colorScheme.outline,
+                                ),
+                              ),
+                              tabs: const [
+                                Tab(text: 'Password'),
+                                Tab(text: 'Email a code'),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xxl),
+                          // AnimatedSize keeps the card from jumping as the two tabs
+                          // have different heights.
+                          AnimatedBuilder(
+                            animation: _tabController,
+                            builder: (context, _) => AnimatedSize(
+                              duration: const Duration(milliseconds: 200),
+                              curve: Curves.easeOut,
+                              alignment: Alignment.topCenter,
+                              child: _tabController.index == 0
+                                  ? _buildPasswordForm()
+                                  : _buildOtpForm(),
+                            ),
+                          ),
                         ],
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xxl),
-
-                    // AnimatedSize keeps the card from jumping as the two tabs
-                    // have different heights.
-                    AnimatedBuilder(
-                      animation: _tabController,
-                      builder: (context, _) => AnimatedSize(
-                        duration: const Duration(milliseconds: 200),
-                        curve: Curves.easeOut,
-                        alignment: Alignment.topCenter,
-                        child: _tabController.index == 0
-                            ? _buildPasswordForm()
-                            : _buildOtpForm(),
                       ),
                     ),
                   ],
@@ -483,20 +504,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           AppTextField(
             controller: _identifierController,
             label: 'Mobile number or email',
-            hint: '9876543210 or you@example.com',
+            hint: 'Phone number or email',
             prefixIcon: Icons.person_outline_rounded,
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
             autofillHints: const [AutofillHints.username],
             serverError: _identifierError,
             onChanged: (_) {
-              if (_identifierError != null)
+              if (_identifierError != null) {
                 setState(() => _identifierError = null);
+              }
             },
             validator: (value) {
               final text = (value ?? '').trim();
-              if (text.isEmpty)
+              if (text.isEmpty) {
                 return 'Enter your mobile number or email address.';
+              }
               return Validators.looksLikeEmail(text)
                   ? Validators.email(text)
                   : Validators.phone(text);
@@ -548,7 +571,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           AppTextField(
             controller: _otpPhoneController,
             label: 'Mobile number',
-            hint: '9876543210',
+            hint: 'Phone number',
             prefixIcon: Icons.smartphone_rounded,
             keyboardType: TextInputType.phone,
             textInputAction: TextInputAction.done,
@@ -587,6 +610,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             isLoading: _isRequestingOtp,
             onPressed: isBusy ? null : _requestLoginCode,
           ),
+
+          // The inline alternative: keep the customer on this screen and show
+          // the code boxes here, rather than pushing the dedicated OTP screen.
+          if (_manualChallenge == null)
+            Align(
+              alignment: Alignment.center,
+              child: Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.sm),
+                child: TextButton.icon(
+                  onPressed: isBusy ? null : _requestManualCode,
+                  icon: const Icon(Icons.password_rounded, size: 18),
+                  label: Text(
+                    _isRequestingManualOtp
+                        ? 'Sending'
+                        : 'Enter the code on this screen',
+                  ),
+                ),
+              ),
+            )
+          else
+            _buildManualOtpPanel(_manualChallenge!),
         ],
       ),
     );

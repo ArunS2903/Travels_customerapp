@@ -127,8 +127,8 @@ void main() {
     });
 
     test('fall back safely on an unknown value', () {
-      expect(PaymentMethod.fromApi('Crypto'), PaymentMethod.cash);
-      expect(PaymentStatus.fromApi('Disputed'), PaymentStatus.unpaid);
+      expect(PaymentMethod.fromApi('Crypto'), PaymentMethod.unknown);
+      expect(PaymentStatus.fromApi('Disputed'), PaymentStatus.unknown);
     });
   });
 

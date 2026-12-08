@@ -7,22 +7,11 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../shared/models/place.dart';
 import '../../../../shared/widgets/feedback.dart';
+import '../../../../shared/widgets/primary_button.dart';
 import '../../../booking_confirmation/providers/booking_draft_controller.dart';
 
-enum BookingServiceType {
-  rideNow('Ride Now', Icons.directions_car_filled_rounded),
-  airport('Airport', Icons.flight_rounded),
-  hourly('Hourly', Icons.access_time_filled_rounded),
-  outstation('Outstation', Icons.add_road_rounded);
-
-  const BookingServiceType(this.label, this.icon);
-
-  final String label;
-  final IconData icon;
-}
-
 /// Unified booking card on the Home screen:
-/// service mode tabs, From (Pickup) & To (Drop) locations, Start Date & Return
+/// From (Pickup) and To (Drop) locations, Start Date and Return
 /// Date (defaulting to today), full-width Pick Up Time, and "Search Vehicles".
 class BookingInformationCard extends ConsumerStatefulWidget {
   const BookingInformationCard({
@@ -77,8 +66,6 @@ class BookingInformationCard extends ConsumerStatefulWidget {
 
 class _BookingInformationCardState
     extends ConsumerState<BookingInformationCard> {
-  BookingServiceType _selectedService = BookingServiceType.rideNow;
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -92,14 +79,15 @@ class _BookingInformationCardState
         ? 'Finding your location...'
         : (effectivePickup?.shortAddress ?? 'Select pickup location');
 
-    final dropText = effectiveDestination?.shortAddress ?? 'Select drop location';
+    final dropText =
+        effectiveDestination?.shortAddress ?? 'Select drop location';
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(color: theme.colorScheme.outline),
+        borderRadius: BorderRadius.circular(AppRadius.sheet),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
         boxShadow: [
           BoxShadow(
             color: appColors.cardElevationShadow,
@@ -111,30 +99,31 @@ class _BookingInformationCardState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. Service mode tabs: Ride Now | Airport | Hourly | Outstation
           Row(
-            children: List.generate(BookingServiceType.values.length, (index) {
-              final type = BookingServiceType.values[index];
-              final isSelected = type == _selectedService;
-              return Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(
-                    right: index == BookingServiceType.values.length - 1 ? 0 : 6,
-                  ),
-                  child: _ServiceTabButton(
-                    label: type.label,
-                    icon: type.icon,
-                    isSelected: isSelected,
-                    onTap: () => setState(() => _selectedService = type),
-                  ),
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.secondaryContainer,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
-              );
-            }),
+                child: Icon(
+                  Icons.route_rounded,
+                  color: theme.colorScheme.onSecondaryContainer,
+                  size: 21,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Text(
+                  'Plan your trip',
+                  style: theme.textTheme.titleLarge,
+                ),
+              ),
+            ],
           ),
-
-          const SizedBox(height: 10),
-
-          // 2. From (Pickup Location)
+          const SizedBox(height: AppSpacing.lg),
           _CardInputTile(
             icon: Icons.location_on_rounded,
             label: 'From (Pickup Location)',
@@ -254,7 +243,11 @@ class _BookingInformationCardState
           const SizedBox(height: 12),
 
           // 6. Full-width "Search Vehicles" primary CTA
-          _SearchVehiclesButton(onPressed: widget.onFindVehicles),
+          PrimaryButton(
+            label: 'Search Vehicles',
+            icon: Icons.search_rounded,
+            onPressed: widget.onFindVehicles,
+          ),
         ],
       ),
     );
@@ -306,9 +299,7 @@ class _BookingInformationCardState
         updatedStart.month == now.month &&
         updatedStart.day == now.day;
     if (isToday &&
-        !updatedStart.isAfter(
-          now.add(BookingInformationCard.pickupBuffer),
-        )) {
+        !updatedStart.isAfter(now.add(BookingInformationCard.pickupBuffer))) {
       AppFeedback.showInfo(
         context,
         'Choose a pickup time at least 30 minutes from now.',
@@ -376,70 +367,6 @@ class _BookingInformationCardState
   }
 }
 
-class _ServiceTabButton extends StatelessWidget {
-  const _ServiceTabButton({
-    required this.label,
-    required this.icon,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final appColors = context.appColors;
-
-    return Material(
-      color: isSelected ? appColors.homeBlue : theme.colorScheme.surface,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: isSelected
-                  ? appColors.homeBlue
-                  : theme.colorScheme.outline,
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 14,
-                color: isSelected ? Colors.white : appColors.homeNavy,
-              ),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  label,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: isSelected ? Colors.white : appColors.homeNavy,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 11,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _CardInputTile extends StatelessWidget {
   const _CardInputTile({
     required this.icon,
@@ -495,7 +422,7 @@ class _CardInputTile extends StatelessWidget {
                     Text(
                       value,
                       style: theme.textTheme.labelLarge?.copyWith(
-                        fontSize: 13,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: theme.colorScheme.onSurface,
                       ),
@@ -511,52 +438,6 @@ class _CardInputTile extends StatelessWidget {
                     size: 19,
                     color: appColors.homeBlue,
                   ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SearchVehiclesButton extends StatelessWidget {
-  const _SearchVehiclesButton({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final buttonColor = isDark ? AppColors.homeBlue : AppColors.homeNavy;
-
-    return Material(
-      color: buttonColor,
-      borderRadius: BorderRadius.circular(14),
-      elevation: 0,
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(14),
-        child: SizedBox(
-          height: 48,
-          width: double.infinity,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(
-                Icons.search_rounded,
-                size: 20,
-                color: Colors.white,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'Search Vehicles',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 15,
-                ),
-              ),
             ],
           ),
         ),

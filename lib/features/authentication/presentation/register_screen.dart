@@ -8,6 +8,7 @@ import '../../../core/providers/app_providers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/validators.dart';
+import '../../../shared/widgets/app_page_header.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/primary_button.dart';
@@ -162,7 +163,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Create account')),
+      appBar: AppPageHeader(title: const Text('Create account')),
       body: SafeArea(
         child: Form(
           key: _formKey,
@@ -196,7 +197,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 AppTextField(
                   controller: _phoneController,
                   label: 'Mobile number (optional)',
-                  hint: '9876543210',
+                  hint: 'Phone number',
                   helperText:
                       'Optional. We email a code to confirm it is yours, and '
                       'use it to text you about your bookings.',
@@ -234,7 +235,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   helperText:
                       'We send your one-time codes here, including the one that '
                       'confirms your mobile number.',
-                  hint: 'you@example.com',
+                  hint: 'Email address',
                   prefixIcon: Icons.alternate_email_rounded,
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
@@ -332,7 +333,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     children: [
                       Text('Already have an account?', style: theme.textTheme.bodySmall),
                       TextButton(
-                        onPressed: () => context.pop(),
+                        onPressed: () => Navigator.of(context).maybePop(),
                         child: const Text('Sign in'),
                       ),
                     ],

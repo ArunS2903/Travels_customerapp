@@ -11,9 +11,6 @@ import '../../../../core/theme/app_spacing.dart';
 /// neither a UPI ID nor a gateway is configured on the server, and the
 /// customer is never offered something that would be refused on submission.
 ///
-/// Cash is the fallback when the server sent nothing usable. It is the one
-/// method that needs no integration and therefore always works.
-///
 /// Nothing here captures card details or takes a payment. Online Payment is a
 /// UPI deep link into the operator's own account; the customer submits the
 /// receipt reference afterwards and an administrator confirms it - which is
@@ -24,38 +21,32 @@ class PaymentMethodSelector extends StatelessWidget {
     super.key,
     required this.selected,
     required this.onSelected,
-    this.offered = const [],
+    required this.offered,
+    required this.labelFor,
   });
 
-  final PaymentMethod selected;
+  final PaymentMethod? selected;
   final ValueChanged<PaymentMethod> onSelected;
-
-  /// Method names as the server sent them, e.g. `['GPay', 'Cash']`.
-  final List<String> offered;
+  final List<PaymentMethod> offered;
+  final String Function(PaymentMethod) labelFor;
 
   @override
   Widget build(BuildContext context) {
-    /// Parsed from the server's list, then narrowed to what a new hire may
-    /// actually use. A name the app does not recognise falls through rather
-    /// than rendering a button that cannot work.
-    final available = offered
-        .map(PaymentMethod.fromApi)
-        .where((method) => method.isOfferedForHire)
-        .toSet()
-        .toList();
-
-    if (available.isEmpty) available.add(PaymentMethod.cash);
+    if (offered.isEmpty) {
+      return const Text('No payment methods are available for this quote.');
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final method in available) ...[
+        for (final method in offered) ...[
           _MethodTile(
             method: method,
+            label: labelFor(method),
             isSelected: method == selected,
             onTap: () => onSelected(method),
           ),
-          if (method != available.last) const SizedBox(height: AppSpacing.sm),
+          if (method != offered.last) const SizedBox(height: AppSpacing.sm),
         ],
       ],
     );
@@ -70,11 +61,13 @@ class PaymentMethodSelector extends StatelessWidget {
 class _MethodTile extends StatelessWidget {
   const _MethodTile({
     required this.method,
+    required this.label,
     required this.isSelected,
     required this.onTap,
   });
 
   final PaymentMethod method;
+  final String label;
   final bool isSelected;
   final VoidCallback onTap;
 
@@ -104,21 +97,16 @@ class _MethodTile extends StatelessWidget {
             Icon(
               method.icon,
               size: 20,
-              color: isSelected ? AppColors.brand : theme.colorScheme.onSurfaceVariant,
+              color: isSelected
+                  ? AppColors.brand
+                  : theme.colorScheme.onSurfaceVariant,
             ),
             const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(method.label, style: theme.textTheme.titleSmall),
-                  const SizedBox(height: 2),
-                  Text(method.description, style: theme.textTheme.bodySmall),
-                ],
-              ),
-            ),
+            Expanded(child: Text(label, style: theme.textTheme.titleSmall)),
             Icon(
-              isSelected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+              isSelected
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_off_rounded,
               size: 20,
               color: isSelected ? AppColors.brand : theme.colorScheme.outline,
             ),

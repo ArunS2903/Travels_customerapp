@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../shared/widgets/app_page_header.dart';
 import '../../../shared/widgets/section_card.dart';
 import '../../../shared/widgets/state_views.dart';
 import '../../../shared/widgets/status_chip.dart';
@@ -38,7 +39,7 @@ class BookingVehicleScreen extends ConsumerWidget {
     final detailState = ref.watch(bookingDetailProvider(bookingId));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Vehicle details')),
+      appBar: AppPageHeader(title: const Text('Vehicle details')),
       body: detailState.when(
         loading: () => const LoadingView(message: 'Loading vehicle details'),
         error: (error, _) => ErrorView(
@@ -178,39 +179,37 @@ class _VehicleDetailBody extends StatelessWidget {
             icon: Icons.payments_outlined,
             child: Column(
               children: [
-                InfoRow(
+                if (hire.startAt != null) InfoRow(
                   label: 'Booking date',
                   value: Formatters.date(hire.startAt),
                   icon: Icons.event_rounded,
                 ),
-                InfoRow(
+                if (hire.endAt != null) InfoRow(
                   label: 'Return date',
                   value: Formatters.date(hire.endAt),
                   icon: Icons.event_repeat_rounded,
                 ),
-                InfoRow(
+                if (hire.days != null) InfoRow(
                   label: 'Duration',
                   value: hire.days == 1 ? '1 day' : '${hire.days} days',
                 ),
                 const Divider(height: AppSpacing.lg),
-                InfoRow(
+                if (hire.dailyRate != null) InfoRow(
                   label: 'Daily rate',
                   value: Formatters.money(hire.dailyRate, symbol: symbol),
                 ),
-                InfoRow(
-                  label: hire.days == 1
-                      ? 'Hire charge (1 day)'
-                      : 'Hire charge (${hire.days} days)',
+                if (hire.hireCharge != null) InfoRow(
+                  label: 'Hire charge',
                   value: Formatters.money(hire.hireCharge, symbol: symbol),
                 ),
-                if (hire.securityDeposit > 0)
+                if ((hire.securityDeposit ?? 0) > 0)
                   InfoRow(
                     label: 'Security deposit',
                     value:
                         '${Formatters.money(hire.securityDeposit, symbol: symbol)} (refundable)',
                   ),
                 const Divider(height: AppSpacing.lg),
-                InfoRow(
+                if (booking.displayFare != null) InfoRow(
                   label: booking.isFareFinal ? 'Final total' : 'Estimated total',
                   value: Formatters.money(
                     booking.displayFare,

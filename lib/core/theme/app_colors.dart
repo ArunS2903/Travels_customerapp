@@ -13,13 +13,20 @@ import 'package:flutter/material.dart';
 ///     behind things. Nothing small or textual is drawn in them, because the
 ///     logo's own red is `#fa1f32`, which is 3.95:1 on white and fails WCAG AA
 ///     for body text.
-///   * [brand] and its ramp are *interface*. [brand] is 5.2:1 on white and
-///     [brandDark] is 7.1:1, so a label, an icon or a focus ring drawn in them
+///   * [brand] and its ramp are *interface*. [brand] is 5.6:1 on white and
+///     [brandDark] is 7.7:1, so a label, an icon or a focus ring drawn in them
 ///     is legible at any size.
 ///
 /// A screen that wants to look branded reaches for the gradient; a screen that
 /// wants to be read reaches for the ramp. Every text/background pair below
-/// meets WCAG AA (4.5:1) at body size.
+/// meets WCAG AA (4.5:1) at body size, except the two `tertiary` inks, which
+/// are the de-emphasised tier and meet the 3:1 large-text floor instead.
+/// `test/core/palette_test.dart` asserts both, pair by pair.
+///
+/// The light scheme's colours are sampled from the reference design, with one
+/// deliberate departure: the reference's own secondary grey is 3.58:1 on its
+/// own background and fails AA for body text, so its hue is kept and its
+/// lightness pulled down until it clears 4.5:1.
 class AppColors {
   const AppColors._();
 
@@ -61,12 +68,16 @@ class AppColors {
     stops: brandGradientStops,
   );
 
-  /// Primary CTA sweep (deep navy -> royal blue), used on prominent
-  /// action buttons across the app.
+  /// Primary CTA sweep, used on prominent action buttons across the app.
+  ///
+  /// Nearly flat on purpose: the reference design's primary button is a solid
+  /// azure with only the faintest lift across it, so a wide navy-to-blue sweep
+  /// would read as a different button altogether. White text is 5.6:1 on the
+  /// lighter end, so the label stays AA-legible along the whole sweep.
   static const LinearGradient ctaGradient = LinearGradient(
     colors: [
-      Color(0xFF0E3473),
-      Color(0xFF0D63E5),
+      Color(0xFF0050F2),
+      brand600,
     ],
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
@@ -74,7 +85,7 @@ class AppColors {
 
   /// Selected chip / segmented pill gradient (royal blue -> deep navy).
   static const LinearGradient chipSelectedGradient = LinearGradient(
-    colors: [Color(0xFF0D63E5), Color(0xFF0E3473)],
+    colors: [brand600, brand700],
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
   );
@@ -109,13 +120,13 @@ class AppColors {
 
   // --- Home travel-blue palette --------------------------------------------
 
-  static const Color homeLightBackground = Color(0xFFF2F6FC);
-  static const Color homeNavy = Color(0xFF0E3473);
-  static const Color homeNavyDark = Color(0xFF0B2A5E);
-  static const Color homeBlue = Color(0xFF0D63E5);
-  static const Color homeBlueLight = Color(0xFF4D94FF);
-  static const Color homeSoftBlue = Color(0xFFDDEBFD);
-  static const Color homeSoftBlueDark = Color(0xFF1B2D4B);
+  static const Color homeLightBackground = lightBackground;
+  static const Color homeNavy = lightTextPrimary;
+  static const Color homeNavyDark = brand800;
+  static const Color homeBlue = brand600;
+  static const Color homeBlueLight = brand300;
+  static const Color homeSoftBlue = brand100;
+  static const Color homeSoftBlueDark = Color(0xFF202F54);
   static const Color homeSafetyGreen = Color(0xFF137A3D);
   static const Color homeSafetyGreenDark = Color(0xFF6EE7B7);
 
@@ -132,21 +143,21 @@ class AppColors {
   // --- The interface ramp ---------------------------------------------------
 
   /// Travel-blue interface ramp matching the home and bookings design.
-  static const Color brand50 = Color(0xFFEEF4FD);
-  static const Color brand100 = Color(0xFFDCEBFC);
-  static const Color brand200 = Color(0xFFBBD7FA);
-  static const Color brand300 = Color(0xFF8ABAF5);
-  static const Color brand400 = Color(0xFF4D94FF);
-  static const Color brand500 = Color(0xFF1A73E8);
-  static const Color brand600 = Color(0xFF0D63E5);
-  static const Color brand700 = Color(0xFF0E3473);
-  static const Color brand800 = Color(0xFF0B2A5E);
-  static const Color brand900 = Color(0xFF081F47);
+  static const Color brand50 = Color(0xFFEDF3FF);
+  static const Color brand100 = Color(0xFFDCE8FF);
+  static const Color brand200 = Color(0xFFB8D0FF);
+  static const Color brand300 = Color(0xFF8DB4FF);
+  static const Color brand400 = Color(0xFF5590FF);
+  static const Color brand500 = Color(0xFF1F6AFF);
+  static const Color brand600 = Color(0xFF0055FD);
+  static const Color brand700 = Color(0xFF0344D0);
+  static const Color brand800 = Color(0xFF053094);
+  static const Color brand900 = Color(0xFF062163);
 
-  /// The primary brand colour for interface use (royal blue, 5.4:1 on white).
+  /// The primary brand colour for interface use (azure, 5.6:1 on white).
   static const Color brand = brand600;
 
-  /// For text, headings and primary buttons that need deep contrast (11.7:1 on white).
+  /// For text, headings and primary buttons that need deep contrast (7.7:1 on white).
   static const Color brandDark = brand700;
 
   /// The brand on a dark surface, where [brand] would be too heavy.
@@ -159,26 +170,26 @@ class AppColors {
   // --- Structure ------------------------------------------------------------
 
   /// Headers, body text and the map route line.
-  static const Color ink = Color(0xFF0E254D);
-  static const Color inkSoft = Color(0xFF1E365C);
-  static const Color inkMuted = Color(0xFF3A4E6E);
+  static const Color ink = Color(0xFF04102E);
+  static const Color inkSoft = Color(0xFF0E1C45);
+  static const Color inkMuted = Color(0xFF2E3C66);
 
   // --- Light scheme ---------------------------------------------------------
 
-  static const Color lightBackground = Color(0xFFF2F6FC);
+  static const Color lightBackground = Color(0xFFF1F3FF);
   static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightSurfaceAlt = Color(0xFFF5F8FD);
-  static const Color lightBorder = Color(0xFFDCE5F2);
-  static const Color lightTextPrimary = Color(0xFF0E254D);
-  static const Color lightTextSecondary = Color(0xFF536480);
-  static const Color lightTextTertiary = Color(0xFF7D8DA6);
+  static const Color lightSurfaceAlt = Color(0xFFE9EDFF);
+  static const Color lightBorder = Color(0xFFD6DDF5);
+  static const Color lightTextPrimary = Color(0xFF04102E);
+  static const Color lightTextSecondary = Color(0xFF5B6A94);
+  static const Color lightTextTertiary = Color(0xFF7E88B0);
 
   // --- Dark scheme ----------------------------------------------------------
 
-  static const Color darkBackground = Color(0xFF0A101D);
-  static const Color darkSurface = Color(0xFF121B2E);
-  static const Color darkSurfaceAlt = Color(0xFF1A2640);
-  static const Color darkBorder = Color(0xFF28395C);
+  static const Color darkBackground = Color(0xFF0D1422);
+  static const Color darkSurface = Color(0xFF151E30);
+  static const Color darkSurfaceAlt = Color(0xFF1E2A40);
+  static const Color darkBorder = Color(0xFF303E58);
   static const Color darkTextPrimary = Color(0xFFF1F5FC);
   static const Color darkTextSecondary = Color(0xFF9EB0CC);
   static const Color darkTextTertiary = Color(0xFF6B7E9E);
@@ -187,16 +198,16 @@ class AppColors {
 
   /// Status colours stay outside the brand ramp on purpose. "Paid" in green
   /// and "cancelled" in red have to mean those things at a glance.
-  static const Color success = Color(0xFF1B9E5A);
+  static const Color success = Color(0xFF127444);
   static const Color successSoft = Color(0xFFE3F6EC);
-  static const Color warning = Color(0xFFCF8100);
+  static const Color warning = Color(0xFF9A5E00);
   static const Color warningSoft = Color(0xFFFDF2DC);
 
   /// Destructive actions.
   static const Color danger = Color(0xFFC62828);
   static const Color dangerSoft = Color(0xFFFBE9E9);
-  static const Color info = Color(0xFF0D63E5);
-  static const Color infoSoft = Color(0xFFE5EFFD);
+  static const Color info = Color(0xFF0B52E8);
+  static const Color infoSoft = Color(0xFFE4EDFF);
 
   /// Route polyline on the map, and the two end pins.
   static const Color route = brand600;

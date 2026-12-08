@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../../core/config/app_config.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -233,9 +232,9 @@ class _ContactSheet extends ConsumerWidget {
         );
 
     final businessName =
-        snapshot?.businessName ?? live?.businessName ?? AppConfig.appName;
+        snapshot?.businessName ?? live?.businessName;
     final contactName =
-        snapshot?.adminContactName ?? live?.adminContactName ?? AppConfig.serviceName;
+        snapshot?.adminContactName ?? live?.adminContactName;
     final phone = snapshot?.callNumber ?? live?.callNumber;
     final email = snapshot?.emailAddress ?? live?.emailAddress;
     final whatsapp = live?.whatsappNumber;
@@ -252,9 +251,11 @@ class _ContactSheet extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(businessName, style: theme.textTheme.titleLarge),
-            const SizedBox(height: 2),
-            Text(contactName, style: theme.textTheme.bodySmall),
+            Text(businessName ?? 'Contact the operator', style: theme.textTheme.titleLarge),
+            if ((contactName ?? '').isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(contactName!, style: theme.textTheme.bodySmall),
+            ],
             const SizedBox(height: AppSpacing.lg),
 
             if ((phone ?? '').isNotEmpty)

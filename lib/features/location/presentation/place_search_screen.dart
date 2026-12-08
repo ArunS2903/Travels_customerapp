@@ -2,14 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/providers/app_providers.dart';
+import '../../booking_history/providers/booking_history_providers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../shared/models/place.dart';
+import '../../../shared/widgets/app_page_header.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/state_views.dart';
 import '../../authentication/models/customer.dart';
 import '../../authentication/providers/auth_controller.dart';
+import '../../booking_confirmation/providers/booking_draft_controller.dart';
 import '../data/places_service.dart';
 import '../providers/location_providers.dart';
 import 'map_picker_screen.dart';
@@ -32,6 +34,21 @@ class PlaceSearchArgs {
 
   String get title =>
       target == PlaceSearchTarget.pickup ? 'Set pickup' : 'Where to?';
+}
+
+void returnPlaceSelection(BuildContext context, WidgetRef ref, Place place, PlaceSearchTarget target) {
+  if (context.canPop()) {
+    context.pop(place);
+    return;
+  }
+
+  final draft = ref.read(bookingDraftProvider.notifier);
+  if (target == PlaceSearchTarget.pickup) {
+    draft.setPickup(place);
+  } else {
+    draft.setDestination(place);
+  }
+  context.go(AppRoutes.home);
 }
 
 /// Address search, with saved addresses and recent destinations as shortcuts.
@@ -92,11 +109,7 @@ class _PlaceSearchScreenState extends ConsumerState<PlaceSearchScreen> {
   }
 
   void _returnPlace(Place place) {
-    // Recents are only meaningful for destinations.
-    if (widget.args.target == PlaceSearchTarget.destination) {
-      ref.read(prefsStoreProvider).addRecentDestination(place);
-    }
-    context.pop(place);
+    returnPlaceSelection(context, ref, place, widget.args.target);
   }
 
   Future<void> _openMapPicker() async {
@@ -118,11 +131,11 @@ class _PlaceSearchScreenState extends ConsumerState<PlaceSearchScreen> {
     final theme = Theme.of(context);
     final searchState = ref.watch(placeSearchProvider);
     final customer = ref.watch(currentCustomerProvider);
-    final recents = ref.watch(prefsStoreProvider).recentDestinations;
+    final recents = ref.watch(recentBookedDestinationsProvider).asData?.value ?? const <Place>[];
     final usingFallback = ref.watch(placesServiceProvider).isUsingFallback;
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.args.title)),
+      appBar: AppPageHeader(title: Text(widget.args.title)),
       body: Column(
         children: [
           Padding(
@@ -254,8 +267,7 @@ class _PlaceSearchScreenState extends ConsumerState<PlaceSearchScreen> {
       return EmptyView(
         icon: Icons.history_rounded,
         title: 'Start typing',
-        message: 'Search for an address, or drop a pin on the map. '
-            'Places you use will show up here next time.',
+        message: 'Search for an address, or drop a pin on the map.',
       );
     }
 
@@ -301,18 +313,7 @@ class _PlaceSearchScreenState extends ConsumerState<PlaceSearchScreen> {
               AppSpacing.pageGutter,
               AppSpacing.sm,
             ),
-            child: Row(
-              children: [
-                Expanded(child: Text('Recent destinations', style: theme.textTheme.labelMedium)),
-                TextButton(
-                  onPressed: () async {
-                    await ref.read(prefsStoreProvider).clearRecentDestinations();
-                    if (mounted) setState(() {});
-                  },
-                  child: const Text('Clear'),
-                ),
-              ],
-            ),
+            child: Text('Recent destinations', style: theme.textTheme.labelMedium),
           ),
           ...recents.map(
             (place) => ListTile(

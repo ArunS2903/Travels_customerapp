@@ -12,11 +12,28 @@ API reference: [`../docs/API.md`](../docs/API.md).
 
 ```bash
 flutter pub get
+flutter run
+```
+
+The API base URL lives in `lib/core/config/app_config.dart` and defaults to
+`http://192.168.0.88:5000/api/v1` — the development server on the LAN. A
+device has to be on that same network to reach it.
+
+To point a build somewhere else, override the define:
+
+```bash
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:5000/api/v1
 ```
 
 `10.0.2.2` is the Android emulator's alias for the host machine's `localhost`.
-A physical device needs your machine's LAN address instead.
+
+The `/api/v1` suffix is part of the base URL and is required: every path in
+`ApiEndpoints` is relative, and the server mounts its routes under
+`API_PREFIX=/api/v1`.
+
+`./run-android.ps1` uses that configured default. Pass `-ApiBaseUrl` to
+override it, or `-Auto` to derive one from the attached device (emulator alias,
+USB reverse forwarding, or this PC's LAN address).
 
 It runs with no Maps key and no Firebase project. Without the native Maps SDK
 key, map tiles are blank; push is off; and address search falls back to the
@@ -25,7 +42,7 @@ on-device geocoder. Booking works end to end regardless.
 ### Talking to an http:// dev server
 
 Android blocks cleartext HTTP from API 28 onwards, so a debug build would
-otherwise fail every request with `CLEARTEXT communication to 10.0.2.2 not
+otherwise fail every request with `CLEARTEXT communication to 192.168.0.88 not
 permitted by network security policy`.
 
 `android/app/src/debug/res/xml/network_security_config.xml` permits it, and is
@@ -33,6 +50,11 @@ referenced from `android/app/src/debug/AndroidManifest.xml`. Both live in the
 **debug source set only** — release and profile builds keep Android's default
 and will refuse a plain-http server, which is what you want. Point release
 builds at an HTTPS URL.
+
+On iOS the same applies through App Transport Security. `ios/Runner/Info.plist`
+carries an `NSExceptionDomains` entry for `192.168.0.88` alone, rather than
+`NSAllowsArbitraryLoads`, so the policy stays in force everywhere else. Delete
+that block once the API is served over https.
 
 ## Configuration
 
@@ -42,7 +64,7 @@ key is read separately from the ignored `android/local.properties`.
 
 | Define | Default | Effect when unset |
 |---|---|---|
-| `API_BASE_URL` | `http://10.0.2.2:5000/api/v1` | — |
+| `API_BASE_URL` | `http://192.168.0.88:5000/api/v1` | — |
 | `SOCKET_URL` | derived from `API_BASE_URL` | — |
 | `GOOGLE_MAPS_API_KEY` | empty | Places autocomplete falls back to the device geocoder, which needs fuller addresses; does not control map tiles |
 | `FIREBASE_PROJECT_ID` | empty | push disabled |

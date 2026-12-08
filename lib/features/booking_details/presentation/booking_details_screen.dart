@@ -11,6 +11,7 @@ import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../shared/widgets/app_page_header.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/section_card.dart';
@@ -22,7 +23,6 @@ import '../../realtime/socket_service.dart';
 import '../../support/presentation/widgets/business_contact_card.dart';
 import '../models/booking.dart';
 import '../providers/booking_detail_providers.dart';
-import '../../support/data/support_repository.dart';
 import 'widgets/booking_actions_card.dart';
 import 'widgets/booking_route_map.dart';
 import 'widgets/driver_allocation_card.dart';
@@ -125,10 +125,8 @@ class _BookingDetailsScreenState extends ConsumerState<BookingDetailsScreen> {
   Future<void> _startOnlinePayment(Booking booking) async {
     if (_isProcessingPayment) return;
 
-    final capabilities = ref.read(serverCapabilitiesProvider).maybeWhen(
-          data: (value) => value,
-          orElse: () => ServerCapabilities.fallback,
-        );
+    final capabilities = ref.read(serverCapabilitiesProvider).asData?.value;
+    if (capabilities == null || !capabilities.hasOnlinePayments) return;
 
     if (capabilities.usesDirectUpi) {
       await _payByUpi(booking);
@@ -317,15 +315,7 @@ class _BookingDetailsScreenState extends ConsumerState<BookingDetailsScreen> {
     });
 
     return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        leading: IconButton(
-          onPressed: () {
-            context.go(AppRoutes.home);
-          },
-          tooltip: 'Back to Home',
-          icon: const Icon(Icons.arrow_back_rounded, size: 24),
-        ),
+      appBar: AppPageHeader(
         title: const Text('Booking details'),
         actions: [
           IconButton(
@@ -516,7 +506,7 @@ class _BookingDetailsScreenState extends ConsumerState<BookingDetailsScreen> {
           const SizedBox(height: AppSpacing.lg),
 
           // --- Fare ---------------------------------------------------------
-          SectionCard(
+          if (booking.displayFare != null || booking.fareBreakdown != null) SectionCard(
             title: booking.isFareFinal ? 'Final fare' : 'Estimated fare',
             icon: Icons.receipt_long_rounded,
             trailing: booking.isFareFinal
@@ -616,7 +606,7 @@ class _BookingDetailsScreenState extends ConsumerState<BookingDetailsScreen> {
                     label: 'Scheduled pickup',
                     value: Formatters.scheduledAt(booking.scheduledAt),
                   ),
-                InfoRow(
+                if (booking.createdAt != null) InfoRow(
                   label: 'Booked on',
                   value: Formatters.dateTime(booking.createdAt),
                 ),
@@ -687,7 +677,7 @@ class _BookingDetailsScreenState extends ConsumerState<BookingDetailsScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (detail.cancellation.canCancel) ...[
-            if (fee > 0)
+            if (!detail.cancellation.feeWaived && fee != null && fee > 0)
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                 child: Text(

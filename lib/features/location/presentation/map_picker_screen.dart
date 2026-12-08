@@ -2,15 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
-import '../../../core/config/app_config.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../shared/models/place.dart';
+import '../../../shared/widgets/app_page_header.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/primary_button.dart';
+import '../../../shared/widgets/state_views.dart';
 import '../data/location_service.dart';
 import '../providers/location_providers.dart';
 import 'place_search_screen.dart';
@@ -58,7 +58,7 @@ class MapPickerScreen extends ConsumerStatefulWidget {
 class _MapPickerScreenState extends ConsumerState<MapPickerScreen> {
   GoogleMapController? _mapController;
 
-  late LatLng _target;
+  LatLng? _target;
   String? _address;
   bool _isGeocoding = false;
   bool _isMoving = false;
@@ -72,20 +72,15 @@ class _MapPickerScreenState extends ConsumerState<MapPickerScreen> {
   void initState() {
     super.initState();
 
-    _target = LatLng(
-      widget.args.initialLatitude ?? AppConfig.defaultLatitude,
-      widget.args.initialLongitude ?? AppConfig.defaultLongitude,
-    );
-    _address = widget.args.initialAddress;
-
-    // No coordinates supplied: try the device location so the customer starts
-    // somewhere near themselves rather than at the fallback city centre.
-    if (widget.args.initialLatitude == null) {
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _moveToCurrentLocation(silent: true),
-      );
-    } else if (_address == null) {
-      _resolveAddress();
+    final latitude = widget.args.initialLatitude;
+    final longitude = widget.args.initialLongitude;
+    if (latitude == null || longitude == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _moveToCurrentLocation(silent: true);
+      });
+    } else {
+      _target = LatLng(latitude, longitude);
+      _address = widget.args.initialAddress;
     }
   }
 
@@ -96,15 +91,14 @@ class _MapPickerScreenState extends ConsumerState<MapPickerScreen> {
   }
 
   Future<void> _resolveAddress() async {
+    final target = _target;
+    if (target == null) return;
     final generation = ++_geocodeGeneration;
     setState(() => _isGeocoding = true);
 
     final address = await ref
         .read(locationServiceProvider)
-        .reverseGeocode(
-          latitude: _target.latitude,
-          longitude: _target.longitude,
-        );
+        .reverseGeocode(latitude: target.latitude, longitude: target.longitude);
 
     // A newer pan already started its own lookup; discard this one.
     if (!mounted || generation != _geocodeGeneration) return;
@@ -125,7 +119,10 @@ class _MapPickerScreenState extends ConsumerState<MapPickerScreen> {
       if (!mounted) return;
 
       final latLng = LatLng(position.latitude, position.longitude);
-      setState(() => _target = latLng);
+      setState(() {
+        _target = latLng;
+        _address = null;
+      });
 
       await _mapController?.animateCamera(
         CameraUpdate.newLatLngZoom(latLng, 16.5),
@@ -147,13 +144,15 @@ class _MapPickerScreenState extends ConsumerState<MapPickerScreen> {
   }
 
   void _confirm() {
+    final target = _target;
+    if (target == null) return;
     final place = Place(
       address:
           _address ??
-          'Pinned location (${_target.latitude.toStringAsFixed(5)}, '
-              '${_target.longitude.toStringAsFixed(5)})',
-      latitude: _target.latitude,
-      longitude: _target.longitude,
+          'Pinned location (${target.latitude.toStringAsFixed(5)}, '
+              '${target.longitude.toStringAsFixed(5)})',
+      latitude: target.latitude,
+      longitude: target.longitude,
     );
 
     if (!place.hasValidCoordinates) {
@@ -164,22 +163,43 @@ class _MapPickerScreenState extends ConsumerState<MapPickerScreen> {
       return;
     }
 
-    context.pop(place);
+    returnPlaceSelection(context, ref, place, widget.args.target);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isPickup = widget.args.target == PlaceSearchTarget.pickup;
+    final target = _target;
+    if (target == null) {
+      return Scaffold(
+        appBar: AppPageHeader(title: Text(widget.args.title)),
+        body: _isLocating
+            ? const LoadingView(message: 'Finding your location')
+            : EmptyView(
+                title: 'No starting location',
+                message:
+                    'Use your current location, or go back and search for an address.',
+                actionLabel: 'Use my location',
+                onAction: _moveToCurrentLocation,
+              ),
+      );
+    }
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.args.title)),
+      appBar: AppPageHeader(title: Text(widget.args.title)),
       body: Stack(
         children: [
           GoogleMap(
-            initialCameraPosition: CameraPosition(target: _target, zoom: 15.5),
+            initialCameraPosition: CameraPosition(target: target, zoom: 15.5),
             onMapCreated: (controller) => _mapController = controller,
-            onCameraMoveStarted: () => setState(() => _isMoving = true),
+            onCameraMoveStarted: () {
+              ++_geocodeGeneration;
+              setState(() {
+                _isMoving = true;
+                _address = null;
+              });
+            },
             onCameraMove: (position) => _target = position.target,
             onCameraIdle: () {
               setState(() => _isMoving = false);
@@ -304,8 +324,8 @@ class _MapPickerScreenState extends ConsumerState<MapPickerScreen> {
                           )
                         : Text(
                             _address ??
-                                '${_target.latitude.toStringAsFixed(5)}, '
-                                    '${_target.longitude.toStringAsFixed(5)}',
+                                '${target.latitude.toStringAsFixed(5)}, '
+                                    '${target.longitude.toStringAsFixed(5)}',
                             style: theme.textTheme.bodyLarge?.copyWith(
                               fontWeight: FontWeight.w600,
                             ),
@@ -319,7 +339,7 @@ class _MapPickerScreenState extends ConsumerState<MapPickerScreen> {
                     icon: Icons.check_rounded,
                     // Confirming mid-pan would capture a position the customer
                     // is still moving away from.
-                    onPressed: _isMoving ? null : _confirm,
+                    onPressed: _isMoving || _isGeocoding ? null : _confirm,
                   ),
                 ],
               ),

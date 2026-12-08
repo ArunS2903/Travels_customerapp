@@ -29,7 +29,7 @@ class StatusTimeline extends StatelessWidget {
   Map<BookingStatus, DateTime> get _timestamps {
     final map = <BookingStatus, DateTime>{};
     for (final event in history) {
-      map[event.status] = event.at;
+      if (event.at case final DateTime time) map[event.status] = time;
     }
     return map;
   }
@@ -38,7 +38,8 @@ class StatusTimeline extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final steps = BookingStatus.progressSequence;
-    final currentStep = currentStatus.progressStep ?? 0;
+    final currentStep = currentStatus.progressStep;
+    if (currentStep == null) return const SizedBox.shrink();
     final times = _timestamps;
 
     return Column(

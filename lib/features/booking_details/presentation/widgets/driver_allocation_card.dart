@@ -158,7 +158,7 @@ class DriverAllocationCard extends StatelessWidget {
 
             const SizedBox(height: AppSpacing.md),
 
-            InfoRow(label: 'Driver name', value: driver.name ?? '--'),
+            if ((driver.name ?? '').isNotEmpty) InfoRow(label: 'Driver name', value: driver.name!),
             InfoRow(
               label: 'Driver mobile number',
               value: driver.hasPhone ? Formatters.phone(driver.phone) : 'Not provided',
