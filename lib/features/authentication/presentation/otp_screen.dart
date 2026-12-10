@@ -398,11 +398,12 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                   ),
                   children: [
                     TextSpan(
-                      // The verb has to follow the real transport. Saying
-                      // "emailed" about a text (or the reverse) sends the
-                      // customer to the wrong app to look for the code.
+                      // Name the actual transport so customers know where to
+                      // look for the code.
                       text: _challenge.wasEmailed
                           ? 'We emailed it to '
+                          : _challenge.deliveryChannel == 'whatsapp'
+                          ? 'We sent it by WhatsApp to '
                           : 'We sent it by SMS to ',
                     ),
                     TextSpan(
