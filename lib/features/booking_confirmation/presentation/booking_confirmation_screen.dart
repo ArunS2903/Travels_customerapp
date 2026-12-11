@@ -9,6 +9,7 @@ import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../shared/widgets/app_page_header.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/section_card.dart';
@@ -55,22 +56,8 @@ class _BookingConfirmationScreenState
     // screen think it had already submitted.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(bookingCreationProvider.notifier).reset();
-      _restoreLastPaymentMethod();
       if (draft.isQuoteStale) _refreshQuote();
     });
-  }
-
-  /// Restores the method the customer used last time, if it is still one they
-  /// may choose - a remembered `Card` from an older build must not be restored
-  /// into a form that can only submit GPay or Cash.
-  void _restoreLastPaymentMethod() {
-    final remembered = ref.read(prefsStoreProvider).lastPaymentMethod;
-    if (remembered == null) return;
-
-    final method = PaymentMethod.fromApi(remembered);
-    if (!method.isOfferedForHire) return;
-
-    ref.read(bookingDraftProvider.notifier).setPaymentMethod(method);
   }
 
   @override
@@ -147,6 +134,7 @@ class _BookingConfirmationScreenState
     // and refresh Upcoming bookings in My Bookings.
     ref.read(latestCreatedBookingProvider.notifier).state = booking;
     ref.read(bookingListProvider(BookingTab.upcoming).notifier).refresh();
+    ref.invalidate(recentBookedDestinationsProvider);
 
     // Clear the draft so the back button cannot lead to a second submission of
     // the same hire, keeping the pickup for convenience.
@@ -171,6 +159,8 @@ class _BookingConfirmationScreenState
     final draft = ref.watch(bookingDraftProvider);
     final creation = ref.watch(bookingCreationProvider);
     final customer = ref.watch(currentCustomerProvider);
+    final capabilities = ref.watch(serverCapabilitiesProvider).asData?.value;
+    final paymentMethod = draft.paymentMethod;
 
     final vehicle = draft.vehicle;
     final quote = draft.quote;
@@ -181,7 +171,7 @@ class _BookingConfirmationScreenState
         period == null ||
         !draft.isReadyToSearch) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Confirm booking')),
+        appBar: AppPageHeader(title: const Text('Confirm booking')),
         body: EmptyView(
           icon: Icons.assignment_late_outlined,
           title: 'Booking details are incomplete',
@@ -196,7 +186,7 @@ class _BookingConfirmationScreenState
     final symbol = quote.currencySymbol;
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: AppPageHeader(
         title: const Text('Confirm booking'),
         actions: [
           IconButton(
@@ -283,8 +273,9 @@ class _BookingConfirmationScreenState
             title: 'Payment method',
             icon: Icons.payments_outlined,
             child: PaymentMethodSelector(
-              selected: draft.paymentMethod,
-              offered: quote.paymentMethods,
+              selected: paymentMethod,
+              offered: draft.offeredPaymentMethods,
+              labelFor: (method) => capabilities?.labelForPaymentMethod(method.apiValue) ?? method.apiValue,
               onSelected: (method) => ref
                   .read(bookingDraftProvider.notifier)
                   .setPaymentMethod(method),
@@ -352,29 +343,19 @@ class _BookingConfirmationScreenState
           const SizedBox(height: AppSpacing.lg),
 
           // --- Your details -------------------------------------------------
-          SectionCard(
+          if (customer != null) SectionCard(
             title: 'Your details',
             icon: Icons.person_outline_rounded,
             child: Column(
               children: [
-                InfoRow(label: 'Name', value: customer?.fullName ?? '--'),
-                InfoRow(
+                if (customer.fullName.isNotEmpty) InfoRow(label: 'Name', value: customer.fullName),
+                if ((customer.phone ?? '').isNotEmpty) InfoRow(
                   label: 'Mobile',
-                  value: Formatters.phone(customer?.phone),
+                  value: Formatters.phone(customer.phone),
                 ),
-                InfoRow(
+                if ((customer.email ?? '').isNotEmpty) InfoRow(
                   label: 'Email',
-                  value: (customer?.email?.isNotEmpty ?? false)
-                      ? customer!.email!
-                      : 'Not added',
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.sm),
-                  child: Text(
-                    'We text your driver details to this mobile number as soon as the '
-                    'operator allocates one.',
-                    style: theme.textTheme.labelSmall,
-                  ),
+                  value: customer.email!,
                 ),
               ],
             ),
@@ -439,12 +420,14 @@ class _BookingConfirmationScreenState
                     ],
                   ),
                 ),
-                Text(
-                  draft.paymentMethod.apiValue,
-                  style: theme.textTheme.labelMedium,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Icon(draft.paymentMethod.icon, size: 18),
+                if (paymentMethod != null) ...[
+                  Text(
+                    capabilities?.labelForPaymentMethod(paymentMethod.apiValue) ?? paymentMethod.apiValue,
+                    style: theme.textTheme.labelMedium,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Icon(paymentMethod.icon, size: 18),
+                ],
               ],
             ),
             const SizedBox(height: AppSpacing.md),
@@ -457,7 +440,7 @@ class _BookingConfirmationScreenState
               // actually guarantees one booking; this just avoids the customer
               // wondering whether it worked.
               onPressed:
-                  creation.isSubmitting || creation.isDone || !quote.isAvailable
+                  creation.isSubmitting || creation.isDone || !draft.isReadyToConfirm || _isRefreshingQuote
                   ? null
                   : _confirm,
             ),

@@ -1,0 +1,180 @@
+# ---------------------------------------------------------------------------
+# LOCAL DEVELOPMENT ONLY. Gitignored.
+#
+# These JWT secrets are placeholders committed to nobody. Replace both before
+# this reaches any shared or deployed environment:
+#   node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+#
+# See .env.example for what every variable does.
+# ---------------------------------------------------------------------------
+
+NODE_ENV=development
+PORT=5000
+API_PREFIX=/api/v1
+
+# Points at a local MongoDB. For Atlas, paste the connection string here.
+MONGODB_URI=mongodb+srv://taxi_customer:ARPRD2901@nexiy29.vunbxdv.mongodb.net/taxi_customer?retryWrites=true&w=majority
+
+JWT_ACCESS_SECRET=dev_only_access_6f1b9c4e8a2d7f3b5c9e1a4d8f2b6c0e9a3d7f1b5c9e2a4d
+JWT_REFRESH_SECRET=dev_only_refresh_2a7d4f9b1c6e3a8d5f0b7c2e9a4d1f6b3c8e5a0d7f2b9c4e
+JWT_ACCESS_TTL=15m
+JWT_REFRESH_TTL=30d
+
+# Admin Web App origins. Mobile clients send no Origin and need no entry.
+CORS_ORIGINS=http://localhost:3000,http://localhost:5173,http://localhost:5174
+
+# ---------------------------------------------------------------------------
+# DEVELOPMENT-ONLY OTP AUTHENTICATION
+#
+# Both delivery providers are mocked, so NOTHING is sent: no SMS, no email, no
+# paid gateway, no credentials. Every OTP is written to the server log and
+# returned to the client as `devOtp`, which the app shows in its Developer Mode
+# banner and fills into the code field.
+#
+# What is still enforced, exactly as in production: the 6-digit random code,
+# expiry, the resend cooldown, the per-code attempt cap, retirement of the
+# previous code on resend, and server-side verification. Only *delivery* is
+# faked.
+#
+# Both mock providers are rejected outright when NODE_ENV=production
+# (see assertRequiredConfig in src/config/env.js), and `devOtp` is stripped
+# from every response there, so this file cannot become a production leak.
+# ---------------------------------------------------------------------------
+SMS_PROVIDER=mock
+
+# Twilio is not used and needs no account. Left empty deliberately: the only
+# code path that reads these is SMS_PROVIDER=twilio, which is not selected.
+TWILIO_FROM_NUMBER=
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
+
+# ---------------------------------------------------------------------------
+# Email. Mocked for the same reason as SMS: messages are logged, never sent,
+# and no SMTP account or app password is read.
+#
+# The active SMTP_* values are blank, so there is nothing for the SMTP path to
+# pick up even if EMAIL_PROVIDER were switched back by accident. The previous
+# Gmail configuration is kept below, commented out, so going back to live email
+# for a deployment is uncommenting four lines rather than generating a new app
+# password - it is inert while EMAIL_PROVIDER=mock.
+#
+# Note that app password: it is a real Google credential sitting in a file. It
+# is not committed (.env is gitignored) but it is worth revoking at
+# https://myaccount.google.com/apppasswords if this machine is shared, and
+# regenerating when email delivery is next wanted.
+# ---------------------------------------------------------------------------
+EMAIL_PROVIDER=mock
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASSWORD=
+EMAIL_FROM="PP Travels Service <no-reply@pptravels.local>"
+EMAIL_SENDER_NAME=PP Travels Service
+
+# Previous live Gmail SMTP configuration. Inert - nothing parses a comment.
+# To restore real email: set EMAIL_PROVIDER=smtp above and move these four
+# values onto the active lines.
+#   SMTP_HOST=smtp.gmail.com
+#   SMTP_PORT=587
+#   SMTP_USER=arunsivalingam29@gmail.com
+#   SMTP_PASSWORD=ijjsykczvukkllpl
+#   EMAIL_FROM="PP Travels Service <arunsivalingam29@gmail.com>"
+
+# Branding, used by the API, the OTP emails and the SMS messages.
+APP_NAME=PP Travels & Cab
+
+# Where a code goes when the customer identified themselves by mobile number.
+#   email - to the address registered against that number (the policy here)
+#   sms   - text it, the original behaviour
+#   auto  - email where there is an address, text otherwise
+#
+# `sms` is the setting for development, and the reason matters: under `email` a
+# customer who types a mobile number is refused with OTP_NO_EMAIL_ON_ACCOUNT
+# unless that account happens to carry an email address. Since no message is
+# sent either way, routing to the (mocked) SMS provider means any test number
+# can sign in - which is the whole point of this configuration.
+OTP_PHONE_DELIVERY=sms
+
+# Empty falls back to a straight-line distance estimate, and every fare
+# response is flagged `isApproximate`. Required in production.
+GOOGLE_MAPS_SERVER_KEY=AIzaSyB9baWW0eiJp4kMnX1IUAzp1K7ioDxSIbg
+HAVERSINE_ROAD_FACTOR=1.35
+FALLBACK_AVG_SPEED_KMPH=26
+
+# Empty disables push delivery. Notifications are still persisted and served
+# by GET /notifications, so the in-app history stays complete.
+FIREBASE_SERVICE_ACCOUNT_PATH=
+
+# OTP policy. Unchanged from the production defaults, because the point of
+# testing against a mock is to exercise the real rules: a 6-digit code, a
+# 5-minute expiry, 5 attempts per code, a 30-second resend cooldown.
+OTP_LENGTH=6
+OTP_TTL_SECONDS=300
+OTP_MAX_ATTEMPTS=5
+OTP_RESEND_COOLDOWN_SECONDS=30
+
+# The one limit raised for development. The hourly cap exists to stop an SMS
+# bill running away; with no SMS being sent there is no bill, and at 6 an hour a
+# morning of testing resend-and-expiry locks you out of your own test number.
+OTP_MAX_PER_HOUR=60
+
+# Returns the generated code as `devOtp` so the app can display and auto-fill
+# it. Takes effect only when NODE_ENV is not production AND the delivering
+# provider is mocked - both must hold, and production ignores this entirely.
+# Set to false to test the real "check your phone" experience against the log.
+DEV_EXPOSE_OTP=true
+
+BOOKING_FREE_CANCEL_WINDOW_SECONDS=120
+BOOKING_LATE_CANCEL_FEE=30
+
+# ---------------------------------------------------------------------------
+# ONLINE PAYMENT
+#
+# Direct UPI. The customer pays the full booking amount into this ID from
+# whichever UPI app they have. This collects money; it cannot confirm it.
+# A transfer into a personal or sole-proprietor VPA has no status API, so
+# every payment here waits for an administrator to check the bank credit
+# against the UTR the customer submits before `payment.isTruePayment` is set.
+#
+# For automatic verification, add Razorpay keys below: when they are present
+# the app uses gateway checkout instead and the provider confirms the capture.
+# ---------------------------------------------------------------------------
+UPI_PAYEE_VPA=arun4315d29-2@okhdfcbank
+UPI_PAYEE_NAME=PP Travels & Cab
+UPI_CURRENCY=INR
+# ISO 18245 merchant category code, only if the payee is a registered merchant.
+UPI_MERCHANT_CODE=
+
+RAZORPAY_KEY_ID=
+RAZORPAY_KEY_SECRET=
+
+# =========================================================================
+# ADMIN WEB APPLICATION (admin-travels/)
+# Added automatically. See .env.example for what each variable does.
+#
+# ADMIN_ALLOWED_EMAILS is intentionally EMPTY: that closes the sign-up page.
+# Put your address there to test the sign-up + OTP flow, or bootstrap the
+# first account with `npm run seed:admin` after filling the SEED_ADMIN_* vars.
+# =========================================================================
+ADMIN_WEB_ORIGIN=http://localhost:5174
+ADMIN_JWT_ACCESS_SECRET=7545218aba24c1cc09c70ed881defb054ca1fdabfaa1763edddd9bb028a18c261d0537747ae4e92d159293b687ff6cb0
+ADMIN_JWT_REFRESH_SECRET=2f943f8857ffeecbbbb417b3e614a7f300cfbadbe97d1a60f74937299d7894580b54c5e4d90c4c4d8b42988b37ce56b2
+ADMIN_JWT_ISSUER=taxi-admin-api
+ADMIN_ALLOWED_EMAILS=priyakani7845@gmail.com
+SEED_ADMIN_NAME=Super Admin
+SEED_ADMIN_EMAIL=
+SEED_ADMIN_USERNAME=
+SEED_ADMIN_PASSWORD=
+ADMIN_MAX_FAILED_LOGINS=5
+ADMIN_LOCK_MINUTES=15
+ADMIN_COOKIE_CROSS_SITE=true
+ADMIN_REFRESH_COOKIE_NAME=admin_refresh_token
+STORAGE_PROVIDER=local
+STORAGE_LOCAL_DIR=uploads
+STORAGE_PUBLIC_BASE_URL=
+VEHICLE_MAX_IMAGES=5
+VEHICLE_MAX_IMAGE_BYTES=5242880
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
+CLOUDINARY_FOLDER=travels/vehicles

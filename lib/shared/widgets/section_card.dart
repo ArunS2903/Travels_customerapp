@@ -12,7 +12,7 @@ class SectionCard extends StatelessWidget {
     this.icon,
     this.trailing,
     this.onTap,
-    this.padding = const EdgeInsets.all(AppSpacing.lg),
+    this.padding = const EdgeInsets.all(AppSpacing.xl),
   });
 
   final Widget child;
@@ -40,10 +40,24 @@ class SectionCard extends StatelessWidget {
             Row(
               children: [
                 if (icon != null) ...[
-                  Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
-                  const SizedBox(width: AppSpacing.sm),
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
+                    child: Icon(
+                      icon,
+                      size: 18,
+                      color: theme.colorScheme.onSecondaryContainer,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
                 ],
-                Expanded(child: Text(title!, style: theme.textTheme.titleSmall)),
+                Expanded(
+                  child: Text(title!, style: theme.textTheme.titleMedium),
+                ),
                 if (trailing != null) trailing!,
               ],
             ),
@@ -105,7 +119,11 @@ class InfoRow extends StatelessWidget {
           if (icon != null) ...[
             Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: Icon(icon, size: 16, color: theme.colorScheme.onSurfaceVariant),
+              child: Icon(
+                icon,
+                size: 16,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(width: AppSpacing.sm),
           ],
@@ -115,13 +133,16 @@ class InfoRow extends StatelessWidget {
               label,
               style: emphasised
                   ? theme.textTheme.titleSmall
-                  : theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  : theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
             ),
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             flex: 6,
-            child: valueWidget ??
+            child:
+                valueWidget ??
                 Text(
                   value,
                   textAlign: TextAlign.right,
@@ -178,11 +199,21 @@ class RouteSummary extends StatelessWidget {
                 width: 11,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: theme.colorScheme.onSurfaceVariant, width: 2.2),
+                  border: Border.all(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    width: 2.2,
+                  ),
                 ),
               ),
-              _DottedLine(height: dense ? 22 : 30, color: theme.colorScheme.outline),
-              Icon(Icons.place_rounded, size: 15, color: theme.colorScheme.error),
+              _DottedLine(
+                height: dense ? 22 : 30,
+                color: theme.colorScheme.outline,
+              ),
+              Icon(
+                Icons.place_rounded,
+                size: 15,
+                color: theme.colorScheme.error,
+              ),
             ],
           ),
         ),
@@ -250,7 +281,10 @@ class _AddressLine extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.sm),
-      child: Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: content),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: content,
+      ),
     );
   }
 }
@@ -300,5 +334,6 @@ class _DottedLinePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DottedLinePainter oldDelegate) => oldDelegate.color != color;
+  bool shouldRepaint(_DottedLinePainter oldDelegate) =>
+      oldDelegate.color != color;
 }

@@ -38,13 +38,19 @@ class LoadingView extends StatelessWidget {
 /// blip (worth a Retry button) from a 403 (not worth one), and can show the
 /// backend's own wording instead of a generic apology.
 class ErrorView extends StatelessWidget {
-  const ErrorView({super.key, required this.error, this.onRetry, this.compact = false});
+  const ErrorView({
+    super.key,
+    required this.error,
+    this.onRetry,
+    this.compact = false,
+  });
 
   final Object error;
   final VoidCallback? onRetry;
   final bool compact;
 
-  ApiException? get _apiError => error is ApiException ? error as ApiException : null;
+  ApiException? get _apiError =>
+      error is ApiException ? error as ApiException : null;
 
   String get _title {
     final api = _apiError;
@@ -65,7 +71,8 @@ class ErrorView extends StatelessWidget {
   }
 
   String get _message =>
-      _apiError?.message ?? 'Please try again. If it keeps happening, contact support.';
+      _apiError?.message ??
+      'Please try again. If it keeps happening, contact support.';
 
   IconData get _icon {
     switch (_apiError?.code) {
@@ -108,33 +115,12 @@ class ErrorView extends StatelessWidget {
       );
     }
 
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xxl),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(_icon, size: 52, color: theme.colorScheme.onSurfaceVariant),
-            const SizedBox(height: AppSpacing.lg),
-            Text(_title, style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              _message,
-              style: theme.textTheme.bodySmall,
-              textAlign: TextAlign.center,
-            ),
-            if (_canRetry) ...[
-              const SizedBox(height: AppSpacing.xxl),
-              SecondaryButton(
-                label: 'Try again',
-                icon: Icons.refresh_rounded,
-                onPressed: onRetry,
-                expand: false,
-              ),
-            ],
-          ],
-        ),
-      ),
+    return EmptyView(
+      title: _title,
+      message: _message,
+      icon: _icon,
+      actionLabel: _canRetry ? 'Try again' : null,
+      onAction: onRetry,
     );
   }
 }
@@ -161,28 +147,47 @@ class EmptyView extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.xxl),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest,
-                shape: BoxShape.circle,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.secondaryContainer,
+                  borderRadius: BorderRadius.circular(AppRadius.xl),
+                ),
+                child: Icon(
+                  icon,
+                  size: 32,
+                  color: theme.colorScheme.onSecondaryContainer,
+                ),
               ),
-              child: Icon(icon, size: 36, color: theme.colorScheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            Text(title, style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
-            const SizedBox(height: AppSpacing.sm),
-            Text(message, style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
-            if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: AppSpacing.xxl),
-              PrimaryButton(label: actionLabel!, onPressed: onAction, expand: false),
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                title,
+                style: theme.textTheme.titleLarge,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                message,
+                style: theme.textTheme.bodyMedium,
+                textAlign: TextAlign.center,
+              ),
+              if (actionLabel != null && onAction != null) ...[
+                const SizedBox(height: AppSpacing.xxl),
+                PrimaryButton(
+                  label: actionLabel!,
+                  onPressed: onAction,
+                  expand: false,
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

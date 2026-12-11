@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../shared/models/paginated_result.dart';
 import '../models/fleet_vehicle.dart';
 
@@ -112,6 +113,10 @@ class FleetRepository {
       cancelToken: cancelToken,
     );
 
-    return HireQuote.fromJson(data);
+    try {
+      return HireQuote.fromJson(data);
+    } on FormatException catch (error) {
+      throw ApiException(message: error.message, code: 'INVALID_HIRE_QUOTE');
+    }
   }
 }

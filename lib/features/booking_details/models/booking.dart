@@ -24,7 +24,7 @@ import '../../vehicle_selection/models/vehicle_estimate.dart';
 class BookingPayment {
   const BookingPayment({
     this.amount,
-    this.currencySymbol = '₹',
+    this.currencySymbol = '',
     this.transactionId,
     this.reference,
     this.isPaid = false,
@@ -74,7 +74,7 @@ class BookingPayment {
 
   factory BookingPayment.fromJson(Map<String, dynamic> json) => BookingPayment(
         amount: (json['amount'] as num?)?.toDouble(),
-        currencySymbol: (json['currencySymbol'] ?? '₹') as String,
+        currencySymbol: (json['currencySymbol'] ?? '') as String,
         transactionId: json['transactionId'] as String?,
         reference: json['reference'] as String?,
         isPaid: json['isPaid'] == true,
@@ -309,34 +309,34 @@ class BookingHire {
   });
 
   /// The booking date the customer chose.
-  final DateTime startAt;
+  final DateTime? startAt;
 
   /// When the vehicle comes back.
-  final DateTime endAt;
+  final DateTime? endAt;
 
   /// Billable days, as charged. Sent by the server rather than recomputed here,
   /// because this is the multiplier the customer was shown.
-  final int days;
+  final int? days;
 
-  final double dailyRate;
-  final double hireCharge;
+  final double? dailyRate;
+  final double? hireCharge;
 
   /// Refundable, and separate from [hireCharge] so the UI can say so.
-  final double securityDeposit;
+  final double? securityDeposit;
 
   /// The one number the customer is asked to pay.
-  final double amountDue;
+  final double? amountDue;
 
   final String currencySymbol;
 
   factory BookingHire.fromJson(Map<String, dynamic> json) => BookingHire(
-        startAt: DateTime.tryParse('${json['startAt']}')?.toLocal() ?? DateTime.now(),
-        endAt: DateTime.tryParse('${json['endAt']}')?.toLocal() ?? DateTime.now(),
-        days: (json['days'] as num?)?.toInt() ?? 1,
-        dailyRate: (json['dailyRate'] as num?)?.toDouble() ?? 0,
-        hireCharge: (json['hireCharge'] as num?)?.toDouble() ?? 0,
-        securityDeposit: (json['securityDeposit'] as num?)?.toDouble() ?? 0,
-        amountDue: (json['amountDue'] as num?)?.toDouble() ?? 0,
+        startAt: DateTime.tryParse('${json['startAt']}')?.toLocal(),
+        endAt: DateTime.tryParse('${json['endAt']}')?.toLocal(),
+        days: (json['days'] as num?)?.toInt(),
+        dailyRate: (json['dailyRate'] as num?)?.toDouble(),
+        hireCharge: (json['hireCharge'] as num?)?.toDouble(),
+        securityDeposit: (json['securityDeposit'] as num?)?.toDouble(),
+        amountDue: (json['amountDue'] as num?)?.toDouble(),
         currencySymbol: (json['currencySymbol'] ?? '') as String,
       );
 }
@@ -376,12 +376,12 @@ class BookingStatusEvent {
   const BookingStatusEvent({required this.status, required this.at, this.note});
 
   final BookingStatus status;
-  final DateTime at;
+  final DateTime? at;
   final String? note;
 
   factory BookingStatusEvent.fromJson(Map<String, dynamic> json) => BookingStatusEvent(
         status: BookingStatus.fromApi(json['status'] as String?),
-        at: DateTime.tryParse((json['at'] ?? '') as String) ?? DateTime.now(),
+        at: DateTime.tryParse((json['at'] ?? '') as String),
         note: json['note'] as String?,
       );
 }
@@ -452,7 +452,7 @@ class Booking {
   final int durationMinutes;
   final String? routePolyline;
 
-  final double estimatedFare;
+  final double? estimatedFare;
 
   /// Null until the trip is finished and the operator sets the real fare.
   final double? finalFare;
@@ -479,14 +479,14 @@ class Booking {
   final BookingCancellation? cancellation;
   final List<BookingStatusEvent> statusHistory;
 
-  final DateTime createdAt;
+  final DateTime? createdAt;
   final DateTime? completedAt;
   final DateTime? updatedAt;
 
   /// Whether to label the fare "Estimated" or "Total".
   bool get isFareFinal => finalFare != null;
 
-  double get displayFare => finalFare ?? estimatedFare;
+  double? get displayFare => finalFare ?? hire?.amountDue ?? estimatedFare;
 
   String get currencySymbol => fareBreakdown?.currencySymbol ?? '';
 
@@ -534,7 +534,7 @@ class Booking {
       distanceKm: (json['distanceKm'] as num?)?.toDouble() ?? 0,
       durationMinutes: (json['durationMinutes'] as num?)?.round() ?? 0,
       routePolyline: json['routePolyline'] as String?,
-      estimatedFare: (json['estimatedFare'] as num?)?.toDouble() ?? 0,
+      estimatedFare: (json['estimatedFare'] as num?)?.toDouble(),
       finalFare: (json['finalFare'] as num?)?.toDouble(),
       fareBreakdown: json['fareBreakdown'] is Map
           ? FareBreakdown.fromJson(Map<String, dynamic>.from(json['fareBreakdown'] as Map))
@@ -570,7 +570,7 @@ class Booking {
               .map((item) => BookingStatusEvent.fromJson(Map<String, dynamic>.from(item)))
               .toList()
           : const [],
-      createdAt: DateTime.tryParse((json['createdAt'] ?? '') as String) ?? DateTime.now(),
+      createdAt: DateTime.tryParse((json['createdAt'] ?? '') as String),
       completedAt: json['completedAt'] is String
           ? DateTime.tryParse(json['completedAt'] as String)
           : null,
@@ -614,8 +614,8 @@ class BookingSummary {
   final String vehicleTypeName;
   final BookingStatus status;
   final PaymentStatus paymentStatus;
-  final DateTime createdAt;
-  final double displayFare;
+  final DateTime? createdAt;
+  final double? displayFare;
   final String currencySymbol;
   final double distanceKm;
   final double? finalFare;
@@ -652,10 +652,10 @@ class BookingSummary {
         vehicleTypeName: (json['vehicleTypeName'] ?? '') as String,
         status: BookingStatus.fromApi(json['bookingStatus'] as String?),
         paymentStatus: PaymentStatus.fromApi(json['paymentStatus'] as String?),
-        createdAt: DateTime.tryParse((json['createdAt'] ?? '') as String) ?? DateTime.now(),
+        createdAt: DateTime.tryParse((json['createdAt'] ?? '') as String),
         displayFare: (json['displayFare'] as num?)?.toDouble() ??
-            (json['estimatedFare'] as num?)?.toDouble() ??
-            0,
+            (json['finalFare'] as num?)?.toDouble() ??
+            (json['estimatedFare'] as num?)?.toDouble(),
         currencySymbol: (json['currencySymbol'] ?? '') as String,
         distanceKm: (json['distanceKm'] as num?)?.toDouble() ?? 0,
         finalFare: (json['finalFare'] as num?)?.toDouble(),
@@ -690,7 +690,7 @@ class CancellationInfo {
   });
 
   final bool canCancel;
-  final double estimatedFee;
+  final double? estimatedFee;
   final bool feeWaived;
 
   /// The reason list comes from the server so admin and app always agree.
@@ -709,9 +709,9 @@ class CancellationInfo {
     final reasons = json['reasons'];
     return CancellationInfo(
       canCancel: json['canCancel'] as bool? ?? false,
-      estimatedFee: (json['estimatedFee'] as num?)?.toDouble() ?? 0,
-      feeWaived: json['feeWaived'] as bool? ?? true,
-      reasons: reasons is List ? reasons.map((r) => '$r').toList() : const [],
+      estimatedFee: (json['estimatedFee'] as num?)?.toDouble(),
+      feeWaived: json['feeWaived'] as bool? ?? false,
+      reasons: reasons is List ? reasons.whereType<String>().where((reason) => reason.trim().isNotEmpty).toList() : const [],
     );
   }
 }

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_exception.dart';
-import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
@@ -61,14 +60,18 @@ class _CancelBookingSheetState extends ConsumerState<CancelBookingSheet> {
 
     // "Other" without a note tells the operator nothing, so require one.
     if (reason == 'Other' && _remarksController.text.trim().length < 3) {
-      AppFeedback.showInfo(context, 'Tell us a little more about why you are cancelling.');
+      AppFeedback.showInfo(
+        context,
+        'Tell us a little more about why you are cancelling.',
+      );
       return;
     }
 
     final confirmed = await AppFeedback.confirm(
       context,
       title: 'Cancel this booking?',
-      message: 'Booking ${widget.booking.bookingCode} will be cancelled. This cannot be undone.',
+      message:
+          'Booking ${widget.booking.bookingCode} will be cancelled. This cannot be undone.',
       confirmLabel: 'Yes, cancel',
       cancelLabel: 'Keep booking',
       isDestructive: true,
@@ -78,7 +81,9 @@ class _CancelBookingSheetState extends ConsumerState<CancelBookingSheet> {
 
     setState(() => _isSubmitting = true);
 
-    final cancelled = await ref.read(cancellationControllerProvider.notifier).cancel(
+    final cancelled = await ref
+        .read(cancellationControllerProvider.notifier)
+        .cancel(
           bookingId: widget.booking.id,
           reason: reason,
           remarks: _remarksController.text.trim().isEmpty
@@ -115,15 +120,12 @@ class _CancelBookingSheetState extends ConsumerState<CancelBookingSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final policyState = ref.watch(cancellationPolicyProvider(widget.booking.id));
-
-    final reasons = policyState.maybeWhen(
-      data: (policy) => policy.reasons,
-      orElse: () => ref.watch(serverCapabilitiesProvider).maybeWhen(
-            data: (capabilities) => capabilities.cancellationReasons,
-            orElse: () => const <String>[],
-          ),
+    final policyState = ref.watch(
+      cancellationPolicyProvider(widget.booking.id),
     );
+
+    final policy = policyState.asData?.value;
+    final reasons = policy?.reasons ?? const <String>[];
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -164,23 +166,25 @@ class _CancelBookingSheetState extends ConsumerState<CancelBookingSheet> {
               error: (error, _) => ErrorView(
                 error: error,
                 compact: true,
-                onRetry: () =>
-                    ref.invalidate(cancellationPolicyProvider(widget.booking.id)),
+                onRetry: () => ref.invalidate(
+                  cancellationPolicyProvider(widget.booking.id),
+                ),
               ),
-              data: (policy) => _FeeNotice(
-                fee: policy.estimatedFee,
-                currencySymbol: widget.booking.currencySymbol,
-                selectedReason: _selectedReason,
-              ),
+              data: (policy) => policy.canCancel
+                  ? _FeeNotice(
+                      fee: policy.feeWaived ? 0 : policy.estimatedFee,
+                      currencySymbol: widget.booking.currencySymbol,
+                    )
+                  : const Text('This booking cannot be cancelled.'),
             ),
             const SizedBox(height: AppSpacing.xl),
 
             Text('Why are you cancelling?', style: theme.textTheme.titleSmall),
             const SizedBox(height: AppSpacing.md),
 
-            if (reasons.isEmpty)
+            if (policy?.canCancel == true && reasons.isEmpty)
               Text(
-                'Could not load the reason list. Please try again.',
+                'No cancellation reasons are available.',
                 style: theme.textTheme.bodySmall,
               )
             else
@@ -194,7 +198,9 @@ class _CancelBookingSheetState extends ConsumerState<CancelBookingSheet> {
 
             const SizedBox(height: AppSpacing.xl),
             Text(
-              _selectedReason == 'Other' ? 'Tell us more' : 'Anything to add? (optional)',
+              _selectedReason == 'Other'
+                  ? 'Tell us more'
+                  : 'Anything to add? (optional)',
               style: theme.textTheme.titleSmall,
             ),
             const SizedBox(height: AppSpacing.sm),
@@ -213,12 +219,17 @@ class _CancelBookingSheetState extends ConsumerState<CancelBookingSheet> {
             PrimaryButton(
               label: 'Cancel this booking',
               isLoading: _isSubmitting,
-              onPressed: _selectedReason == null ? null : _submit,
+              onPressed:
+                  policy?.canCancel == true && reasons.contains(_selectedReason)
+                  ? _submit
+                  : null,
             ),
             const SizedBox(height: AppSpacing.sm),
             SecondaryButton(
               label: 'Keep my booking',
-              onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
+              onPressed: _isSubmitting
+                  ? null
+                  : () => Navigator.of(context).pop(),
             ),
           ],
         ),
@@ -229,32 +240,22 @@ class _CancelBookingSheetState extends ConsumerState<CancelBookingSheet> {
 
 /// States the fee consequence before the customer commits.
 class _FeeNotice extends StatelessWidget {
-  const _FeeNotice({
-    required this.fee,
-    required this.currencySymbol,
-    required this.selectedReason,
-  });
+  const _FeeNotice({required this.fee, required this.currencySymbol});
 
-  final double fee;
+  final double? fee;
   final String currencySymbol;
-  final String? selectedReason;
-
-  /// Reasons the backend always waives the fee for. Mirrors `NO_FEE_REASONS`
-  /// in the backend's domain constants.
-  static const _noFeeReasons = {'Driver asked to cancel', 'Wrong pickup location'};
 
   @override
   Widget build(BuildContext context) {
-    final willBeWaived = selectedReason != null && _noFeeReasons.contains(selectedReason);
-    final effectiveFee = willBeWaived ? 0.0 : fee;
-
-    if (effectiveFee <= 0) {
+    final estimatedFee = fee;
+    if (estimatedFee == null) {
+      return const Text('The cancellation fee is unavailable.');
+    }
+    if (estimatedFee <= 0) {
       return AppBanner(
         icon: Icons.check_circle_outline_rounded,
         accent: AppColors.success,
-        message: willBeWaived && fee > 0
-            ? 'No cancellation fee applies for this reason.'
-            : 'You can cancel this booking free of charge.',
+        message: 'The cancellation policy shows no fee.',
       );
     }
 
@@ -262,8 +263,7 @@ class _FeeNotice extends StatelessWidget {
       icon: Icons.account_balance_wallet_outlined,
       accent: AppColors.warning,
       message:
-          'A cancellation fee of ${Formatters.money(effectiveFee, symbol: currencySymbol)} '
-          'applies because a driver has already been dispatched.',
+          'Estimated cancellation fee: ${Formatters.money(estimatedFee, symbol: currencySymbol)}.',
     );
   }
 }

@@ -88,8 +88,8 @@ class FleetVehicle {
     this.description = '',
     this.features = const [],
     this.pricePerKm,
-    this.securityDeposit = 0,
-    this.currency = 'INR',
+    this.securityDeposit,
+    this.currency = '',
     this.currencySymbol = '',
     this.availabilityStatus = '',
     this.isAvailable = true,
@@ -113,13 +113,13 @@ class FleetVehicle {
   final String description;
   final List<String> features;
 
-  final double pricePerDay;
+  final double? pricePerDay;
 
   /// Null when this vehicle is not rented by distance.
   final double? pricePerKm;
 
   /// Refundable, and quoted separately from the hire charge.
-  final double securityDeposit;
+  final double? securityDeposit;
 
   final String currency;
   final String currencySymbol;
@@ -160,7 +160,7 @@ class FleetVehicle {
   bool get hasPhotos => photoUrls.isNotEmpty;
 
   /// `Maruti Swift Dzire 2022`, for a subtitle under the display name.
-  String get makeAndModel => [brand, model, '$year'].where((part) => part.isNotEmpty).join(' ');
+  String get makeAndModel => [brand, model, if (year > 0) '$year'].where((part) => part.isNotEmpty).join(' ');
 
   /// `Car`, `SUV` - the label for the stored key.
   ///
@@ -206,14 +206,14 @@ class FleetVehicle {
       fuelType: (json['fuelType'] ?? '') as String,
       transmission: (json['transmission'] ?? '') as String,
       description: (json['description'] ?? '') as String,
-      features: features is List ? features.map((item) => '$item').toList() : const [],
-      pricePerDay: (json['pricePerDay'] as num?)?.toDouble() ?? 0,
+      features: features is List ? features.whereType<String>().where((feature) => feature.trim().isNotEmpty).toList() : const [],
+      pricePerDay: (json['pricePerDay'] as num?)?.toDouble(),
       pricePerKm: (json['pricePerKm'] as num?)?.toDouble(),
-      securityDeposit: (json['securityDeposit'] as num?)?.toDouble() ?? 0,
-      currency: (json['currency'] ?? 'INR') as String,
+      securityDeposit: (json['securityDeposit'] as num?)?.toDouble(),
+      currency: (json['currency'] ?? '') as String,
       currencySymbol: (json['currencySymbol'] ?? '') as String,
       availabilityStatus: (json['availabilityStatus'] ?? '') as String,
-      isAvailable: json['isAvailable'] as bool? ?? true,
+      isAvailable: json['isAvailable'] as bool? ?? json['availabilityStatus'] == 'available',
       photos: images is List
           ? images
               .whereType<Map>()
@@ -283,21 +283,32 @@ class HireQuote {
         : const <String, dynamic>{};
     final clashes = json['conflictingDays'];
     final methods = json['paymentMethods'];
+    final startAt = DateTime.tryParse('${hire['startAt']}')?.toLocal();
+    final endAt = DateTime.tryParse('${hire['endAt']}')?.toLocal();
+    if (startAt == null || endAt == null || !endAt.isAfter(startAt)) {
+      throw const FormatException('The hire quote has no valid booking period.');
+    }
+
+    num readAmount(String key) {
+      final value = hire[key];
+      if (value is num && value.isFinite && value >= 0) return value;
+      throw FormatException('The hire quote has no valid $key.');
+    }
 
     return HireQuote(
       vehicle: FleetVehicle.fromJson(Map<String, dynamic>.from(json['vehicle'] as Map)),
-      startAt: DateTime.tryParse('${hire['startAt']}')?.toLocal() ?? DateTime.now(),
-      endAt: DateTime.tryParse('${hire['endAt']}')?.toLocal() ?? DateTime.now(),
-      days: (hire['days'] as num?)?.toInt() ?? 1,
-      dailyRate: (hire['dailyRate'] as num?)?.toDouble() ?? 0,
-      hireCharge: (hire['hireCharge'] as num?)?.toDouble() ?? 0,
-      securityDeposit: (hire['securityDeposit'] as num?)?.toDouble() ?? 0,
-      amountDue: (hire['amountDue'] as num?)?.toDouble() ?? 0,
-      currency: (hire['currency'] ?? 'INR') as String,
+      startAt: startAt,
+      endAt: endAt,
+      days: readAmount('days').toInt(),
+      dailyRate: readAmount('dailyRate').toDouble(),
+      hireCharge: readAmount('hireCharge').toDouble(),
+      securityDeposit: readAmount('securityDeposit').toDouble(),
+      amountDue: readAmount('amountDue').toDouble(),
+      currency: (hire['currency'] ?? '') as String,
       currencySymbol: (hire['currencySymbol'] ?? '') as String,
       isAvailable: json['isAvailable'] as bool? ?? false,
       conflictingDays: clashes is List ? clashes.map((day) => '$day').toList() : const [],
-      paymentMethods: methods is List ? methods.map((method) => '$method').toList() : const [],
+      paymentMethods: methods is List ? methods.whereType<String>().toList() : const [],
     );
   }
 }

@@ -97,6 +97,10 @@ class UpiPaymentIntent {
     final verification = json['verification'] is Map
         ? Map<String, dynamic>.from(json['verification'] as Map)
         : const <String, dynamic>{};
+    final amount = payment['amount'];
+    if (amount is! num || !amount.isFinite || amount <= 0) {
+      throw const FormatException('The payment response has no valid amount.');
+    }
 
     return UpiPaymentIntent(
       intentUrl: payment['intentUrl'] as String,
@@ -105,8 +109,8 @@ class UpiPaymentIntent {
       paytmUrl: payment['paytmUrl'] as String?,
       payeeVpa: (payment['payeeVpa'] ?? '') as String,
       payeeName: (payment['payeeName'] ?? '') as String,
-      amount: (payment['amount'] as num?)?.toDouble() ?? 0,
-      currencySymbol: (payment['currencySymbol'] ?? '₹') as String,
+      amount: amount.toDouble(),
+      currencySymbol: (payment['currencySymbol'] ?? '') as String,
       reference: (payment['reference'] ?? '') as String,
       requiresReference: verification['required'] != false,
       referenceLabel:

@@ -1,0 +1,12 @@
+{
+  "dart.env": {
+    "GRADLE_USER_HOME": "D:\\Anandaraj\\Travels_customerapp\\.build\\gradle-user-home",
+    "TEMP": "D:\\Anandaraj\\Travels_customerapp\\.build\\gradle-temp",
+    "TMP": "D:\\Anandaraj\\Travels_customerapp\\.build\\gradle-temp"
+  },
+  "terminal.integrated.env.windows": {
+    "GRADLE_USER_HOME": "${workspaceFolder}\\.build\\gradle-user-home",
+    "TEMP": "${workspaceFolder}\\.build\\gradle-temp",
+    "TMP": "${workspaceFolder}\\.build\\gradle-temp"
+  }
+}

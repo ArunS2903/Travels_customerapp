@@ -1,15 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/config/app_config.dart';
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../shared/widgets/app_logo.dart';
+import '../../../../shared/widgets/notification_action.dart';
 import '../../../authentication/models/customer.dart';
 
-/// Top brand header on the home screen: logo badge, business title & tagline,
-/// notification bell with unread count badge, and profile avatar.
 class HomeHeader extends StatelessWidget {
   const HomeHeader({
     super.key,
@@ -18,6 +15,7 @@ class HomeHeader extends StatelessWidget {
     required this.unreadCount,
     required this.onTapNotifications,
     required this.onTapProfile,
+    this.onExit,
   });
 
   final Customer? customer;
@@ -25,154 +23,68 @@ class HomeHeader extends StatelessWidget {
   final int unreadCount;
   final VoidCallback onTapNotifications;
   final VoidCallback onTapProfile;
+  final VoidCallback? onExit;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final appColors = context.appColors;
+    final colors = theme.colorScheme;
+    final name = customer?.fullName.trim();
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.pageGutter,
+        AppSpacing.lg,
         AppSpacing.md,
-        AppSpacing.pageGutter,
-        AppSpacing.xs,
+        AppSpacing.lg,
       ),
       child: Row(
         children: [
           Container(
-            height: 44,
-            width: 44,
-            padding: const EdgeInsets.all(5),
+            width: 46,
+            height: 46,
+            padding: const EdgeInsets.all(AppSpacing.sm),
             decoration: BoxDecoration(
-              color: appColors.logoBadgeBackground,
-              borderRadius: BorderRadius.circular(13),
-              border: Border.all(
-                color: theme.brightness == Brightness.dark
-                    ? Colors.white.withValues(alpha: 0.14)
-                    : theme.colorScheme.outline,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: appColors.cardElevationShadow,
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ],
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: Border.all(color: colors.outlineVariant),
             ),
-            child: const AppLogo(size: 32),
+            child: const AppLogo(size: 30),
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  businessName ?? AppConfig.appName,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: appColors.homeNavy,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 17,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  'Safe Journey... Always...',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontStyle: FontStyle.italic,
-                    fontSize: 12,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+            child: Text(
+              businessName ?? AppConfig.appName,
+              style: theme.textTheme.titleMedium,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
             ),
+          ),
+          if (onExit != null)
+            IconButton(
+              tooltip: 'Exit app',
+              onPressed: onExit,
+              icon: const Icon(Icons.exit_to_app_rounded),
+            ),
+          NotificationAction(
+            unreadCount: unreadCount,
+            onPressed: onTapNotifications,
           ),
           IconButton(
-            onPressed: onTapNotifications,
-            tooltip: 'Notifications',
-            icon: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Icon(
-                  Icons.notifications_none_rounded,
-                  size: 27,
-                  color: appColors.homeNavy,
-                ),
-                if (unreadCount > 0)
-                  Positioned(
-                    right: -4,
-                    top: -4,
-                    child: Container(
-                      constraints: const BoxConstraints(
-                        minWidth: 17,
-                        minHeight: 17,
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.logoRed,
-                        shape: unreadCount > 9
-                            ? BoxShape.rectangle
-                            : BoxShape.circle,
-                        borderRadius: unreadCount > 9
-                            ? BorderRadius.circular(AppRadius.pill)
-                            : null,
-                        border: Border.all(
-                          color: theme.scaffoldBackgroundColor,
-                          width: 1.5,
-                        ),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        unreadCount > 99 ? '99+' : '$unreadCount',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w800,
-                          height: 1,
-                        ),
+            tooltip: 'Profile',
+            onPressed: onTapProfile,
+            icon: CircleAvatar(
+              radius: 18,
+              backgroundColor: colors.secondaryContainer,
+              foregroundColor: colors.onSecondaryContainer,
+              child: name == null || name.isEmpty
+                  ? const Icon(Icons.person_outline_rounded, size: 20)
+                  : Text(
+                      Formatters.initials(name),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colors.onSecondaryContainer,
                       ),
                     ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 2),
-          InkWell(
-            onTap: onTapProfile,
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    height: 36,
-                    width: 36,
-                    decoration: BoxDecoration(
-                      color: appColors.homeBlue,
-                      shape: BoxShape.circle,
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      Formatters.initials(customer?.fullName),
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    size: 18,
-                    color: appColors.homeNavy,
-                  ),
-                ],
-              ),
             ),
           ),
         ],

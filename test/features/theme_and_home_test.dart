@@ -6,10 +6,8 @@ import 'package:customer_app/features/fleet/models/fleet_vehicle.dart';
 import 'package:customer_app/features/fleet/presentation/widgets/vehicle_card.dart';
 import 'package:customer_app/features/home/presentation/widgets/booking_information_card.dart';
 import 'package:customer_app/features/home/presentation/widgets/home_bottom_nav.dart';
-import 'package:customer_app/features/home/presentation/widgets/promo_banner_carousel.dart';
 import 'package:customer_app/features/home/presentation/widgets/quick_actions_row.dart';
 import 'package:customer_app/features/home/presentation/widgets/recent_destinations_section.dart';
-import 'package:customer_app/features/home/presentation/widgets/safety_banner.dart';
 import 'package:customer_app/features/home/presentation/widgets/vehicle_category_strip.dart';
 import 'package:customer_app/features/vehicle_selection/models/vehicle_estimate.dart';
 import 'package:customer_app/features/vehicle_selection/providers/vehicle_providers.dart';
@@ -100,7 +98,6 @@ void main() {
                 body: SingleChildScrollView(
                   child: Column(
                     children: [
-                      PromoBannerCarousel(onExplore: () {}),
                       BookingInformationCard(
                         pickup: const Place(
                           address: 'Coimbatore, Tamil Nadu',
@@ -118,7 +115,7 @@ void main() {
                         onSavedPlaces: () {},
                         onBookings: () {},
                         onSupport: () {},
-                        onOffers: () {},
+                        onFleet: () {},
                         onViewAll: () {},
                       ),
                       const VehicleCategoryStrip(),
@@ -133,9 +130,7 @@ void main() {
                         ],
                         onSelect: (_) {},
                         onSearchDestination: () {},
-                        onClearAll: () {},
                       ),
-                      const SafetyBanner(),
                     ],
                   ),
                 ),
@@ -146,12 +141,6 @@ void main() {
 
         await tester.pumpAndSettle();
 
-        expect(find.text('Travel Smart'), findsOneWidget);
-        expect(find.text('with PP Travels'), findsOneWidget);
-        expect(find.text('Ride Now'), findsOneWidget);
-        expect(find.text('Airport'), findsOneWidget);
-        expect(find.text('Hourly'), findsOneWidget);
-        expect(find.text('Outstation'), findsOneWidget);
         expect(find.text('From (Pickup Location)'), findsOneWidget);
         expect(find.text('To (Drop Location)'), findsOneWidget);
         expect(find.text('Coimbatore'), findsOneWidget);
@@ -167,8 +156,6 @@ void main() {
         expect(find.text('Sedan'), findsOneWidget);
         expect(find.text('4 Seater'), findsOneWidget);
         expect(find.text('Recent Destinations'), findsOneWidget);
-        expect(find.text('Clear All'), findsOneWidget);
-        expect(find.text('Your Safety is Our Priority'), findsOneWidget);
 
         final bottomNav = find.byType(HomeBottomNav);
         expect(
@@ -235,13 +222,11 @@ void main() {
                 children: [
                   VehicleCard(
                     vehicle: sampleVehicle,
-                    days: 1,
                     availabilityState: VehicleAvailabilityState.available,
                     onTap: () {},
                   ),
                   VehicleCard(
                     vehicle: sampleVehicle,
-                    days: 1,
                     availabilityState: VehicleAvailabilityState.alreadyBooked,
                     onTap: () {},
                   ),

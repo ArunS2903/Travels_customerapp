@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../shared/widgets/app_page_header.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/state_views.dart';
 import '../models/app_notification.dart';
@@ -69,7 +70,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     final controller = ref.read(notificationListProvider.notifier);
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: AppPageHeader(
         title: const Text('Notifications'),
         actions: [
           if (state.unreadCount > 0)
@@ -206,7 +207,7 @@ class _NotificationTile extends StatelessWidget {
                   const SizedBox(height: AppSpacing.xs),
                   Row(
                     children: [
-                      Text(
+                      if (notification.createdAt != null) Text(
                         Formatters.relativeDateTime(notification.createdAt),
                         style: theme.textTheme.labelSmall,
                       ),

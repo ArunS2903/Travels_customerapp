@@ -122,10 +122,8 @@ class BusinessContactCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            businessName ?? 'Taxi service',
-            style: theme.textTheme.titleMedium,
-          ),
+          if ((businessName ?? '').isNotEmpty)
+            Text(businessName!, style: theme.textTheme.titleMedium),
           if ((contactName ?? '').isNotEmpty)
             Text(contactName!, style: theme.textTheme.bodySmall),
 

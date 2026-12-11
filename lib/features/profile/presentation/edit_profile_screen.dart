@@ -8,6 +8,7 @@ import '../../../core/providers/app_providers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/validators.dart';
+import '../../../shared/widgets/app_page_header.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/primary_button.dart';
@@ -172,7 +173,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
       if (!mounted) return;
       AppFeedback.showSuccess(context, 'Your details have been updated.');
-      context.pop();
+      Navigator.of(context).maybePop();
     } on ApiException catch (error) {
       if (!mounted) return;
 
@@ -218,11 +219,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final customer = ref.watch(currentCustomerProvider);
 
     if (customer == null) {
-      return Scaffold(appBar: AppBar(title: const Text('Personal details')));
+      return Scaffold(appBar: AppPageHeader(title: const Text('Personal details')));
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Personal details')),
+      appBar: AppPageHeader(title: const Text('Personal details')),
       body: Form(
         key: _formKey,
         child: ListView(

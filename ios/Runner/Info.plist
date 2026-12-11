@@ -81,5 +81,29 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<!-- App Transport Security.
+
+	     iOS blocks plain http:// by default, so the development API server at
+	     http://192.168.0.88:5000 (see AppConfig.apiBaseUrl) is unreachable
+	     without an exception and every request fails before it leaves the
+	     device.
+
+	     The exception is scoped to that one development host rather than using
+	     NSAllowsArbitraryLoads, which would disable the policy app-wide. When
+	     the API moves to https, delete this block: nothing else depends on it,
+	     and App Store review asks for a justification for any ATS exception
+	     that is still present. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSExceptionDomains</key>
+		<dict>
+			<key>192.168.0.88</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+			</dict>
+		</dict>
+	</dict>
 </dict>
 </plist>
+

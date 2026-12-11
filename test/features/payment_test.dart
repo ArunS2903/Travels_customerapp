@@ -93,9 +93,10 @@ void main() {
       expect(PaymentMethod.card.isOfferedForHire, isFalse);
     });
 
-    test('an unknown method from the server falls back to cash, not a crash', () {
-      expect(PaymentMethod.fromApi('Bitcoin'), PaymentMethod.cash);
-      expect(PaymentMethod.fromApi(null), PaymentMethod.cash);
+    test('an unrecognized or omitted method is never offered as cash', () {
+      expect(PaymentMethod.fromApi('Bitcoin'), PaymentMethod.unknown);
+      expect(PaymentMethod.fromApi(null), PaymentMethod.unknown);
+      expect(PaymentMethod.unknown.isOfferedForHire, isFalse);
     });
   });
 
@@ -179,6 +180,15 @@ void main() {
         'verification': {'required': false},
       });
       expect(intent.requiresReference, isFalse);
+    });
+
+    test('a response without an amount cannot open a payment', () {
+      expect(
+        () => UpiPaymentIntent.fromJson(const {
+          'payment': {'intentUrl': 'upi://pay?pa=x'},
+        }),
+        throwsFormatException,
+      );
     });
   });
 }
