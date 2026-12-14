@@ -111,7 +111,8 @@ class _VehicleDetailBody extends StatelessWidget {
           spacing: AppSpacing.sm,
           runSpacing: AppSpacing.sm,
           children: [
-            if ((vehicle.registrationNumber ?? '').isNotEmpty)
+            if (booking.status.isUpcoming &&
+                (vehicle.registrationNumber ?? '').isNotEmpty)
               InfoPill(
                 icon: Icons.confirmation_number_rounded,
                 label: vehicle.registrationNumber!,
@@ -150,7 +151,8 @@ class _VehicleDetailBody extends StatelessWidget {
                 InfoRow(label: 'Model', value: vehicle.model!),
               if (vehicle.year != null)
                 InfoRow(label: 'Year', value: '${vehicle.year}'),
-              if ((vehicle.registrationNumber ?? '').isNotEmpty)
+              if (booking.status.isUpcoming &&
+                  (vehicle.registrationNumber ?? '').isNotEmpty)
                 InfoRow(
                   label: 'Registration number',
                   value: vehicle.registrationNumber!,

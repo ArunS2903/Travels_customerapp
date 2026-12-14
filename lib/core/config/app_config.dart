@@ -25,7 +25,7 @@ class AppConfig {
   /// available the app prefers it - they can be changed without a release -
   /// and this constant is what renders before they have loaded, which is the
   /// splash screen and the first frame of the sign-in screen.
-  static const String appName = 'PP Travels & Cab';
+  static const String appName = 'PP Track';
 
   /// The short form, for places where the full name will not fit: the app bar
   /// on a narrow handset, a notification title, the task switcher.
@@ -64,9 +64,12 @@ class AppConfig {
   /// Cached in a static rather than recomputed, because it is read once per
   /// image in a scrolling gallery.
   static final String apiOrigin = () {
-    if (socketUrlOverride.isNotEmpty) return _stripTrailingSlash(socketUrlOverride);
+    if (socketUrlOverride.isNotEmpty)
+      return _stripTrailingSlash(socketUrlOverride);
     final index = apiBaseUrl.indexOf('/api/');
-    return _stripTrailingSlash(index == -1 ? apiBaseUrl : apiBaseUrl.substring(0, index));
+    return _stripTrailingSlash(
+      index == -1 ? apiBaseUrl : apiBaseUrl.substring(0, index),
+    );
   }();
 
   static String _stripTrailingSlash(String value) =>
@@ -95,7 +98,8 @@ class AppConfig {
       final parsed = Uri.tryParse(value);
       if (parsed == null) return value;
 
-      final isLoopback = parsed.host == 'localhost' ||
+      final isLoopback =
+          parsed.host == 'localhost' ||
           parsed.host == '127.0.0.1' ||
           parsed.host == '0.0.0.0' ||
           // The emulator alias for the host machine, which is only meaningful
@@ -104,7 +108,9 @@ class AppConfig {
 
       if (!isLoopback) return value;
 
-      final path = parsed.hasQuery ? '${parsed.path}?${parsed.query}' : parsed.path;
+      final path = parsed.hasQuery
+          ? '${parsed.path}?${parsed.query}'
+          : parsed.path;
       return '$apiOrigin$path';
     }
 

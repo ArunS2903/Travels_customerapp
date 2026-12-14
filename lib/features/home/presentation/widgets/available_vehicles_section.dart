@@ -106,8 +106,12 @@ class AvailableVehiclesSection extends ConsumerWidget {
               // The section says "available", so it shows what can actually be
               // hired. A car already out is not an option, and listing it with
               // a red chip would read as a fault rather than a fact.
-              final vehicles =
-                  page.items.where((vehicle) => vehicle.isAvailable).toList();
+              final vehicles = page.items
+                  .where(
+                    (vehicle) =>
+                        vehicle.isAvailable && !vehicle.isUnderMaintenance,
+                  )
+                  .toList();
 
               if (vehicles.isEmpty) return const _NoVehicles();
 
@@ -231,34 +235,58 @@ class _VehicleCard extends StatelessWidget {
                         style: theme.textTheme.labelSmall,
                       ),
                       const SizedBox(height: AppSpacing.sm),
-                      if (vehicle.pricePerDay != null)
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                Formatters.money(
-                                  vehicle.pricePerDay,
-                                  symbol: vehicle.currencySymbol,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  color: appColors.homeBlue,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: vehicle.pricePerDay != null
+                                ? Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.baseline,
+                                    textBaseline: TextBaseline.alphabetic,
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          Formatters.money(
+                                            vehicle.pricePerDay,
+                                            symbol: vehicle.currencySymbol,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.titleSmall
+                                              ?.copyWith(
+                                                color: appColors.homeBlue,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 2),
+                                      Text(
+                                        '/day',
+                                        style: theme.textTheme.labelSmall,
+                                      ),
+                                    ],
+                                  )
+                                : Text(
+                                    vehicle.categoryLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelSmall,
+                                  ),
+                          ),
+                          Text(
+                            'Details',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: appColors.homeBlue,
+                              fontWeight: FontWeight.w700,
                             ),
-                            const SizedBox(width: 2),
-                            Text('/day', style: theme.textTheme.labelSmall),
-                          ],
-                        )
-                      else
-                        Text(
-                          vehicle.categoryLabel,
-                          style: theme.textTheme.labelSmall,
-                        ),
+                          ),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 15,
+                            color: appColors.homeBlue,
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),

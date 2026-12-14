@@ -11,6 +11,7 @@ import '../../features/authentication/presentation/splash_screen.dart';
 import '../../features/authentication/models/auth_session.dart';
 import '../../features/authentication/providers/auth_controller.dart';
 import '../../features/booking_confirmation/presentation/booking_confirmation_screen.dart';
+import '../../features/booking_confirmation/presentation/vehicle_booking_screen.dart';
 import '../../features/booking_details/presentation/booking_details_screen.dart';
 import '../../features/booking_details/presentation/booking_vehicle_screen.dart';
 import '../../features/booking_history/presentation/my_bookings_screen.dart';
@@ -80,6 +81,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                 : AppRoutes.login,
           AppRoutes.vehicleDetails ||
           AppRoutes.bookingConfirmation => AppRoutes.availableVehicles,
+          AppRoutes.vehicleBooking => AppRoutes.vehicleDetailsFor(
+            state.pathParameters['vehicleId']!,
+          ),
           AppRoutes.bookingDetails => AppRoutes.bookings,
           AppRoutes.bookingVehicle => AppRoutes.bookingDetailsFor(
             state.pathParameters['bookingId']!,
@@ -230,6 +234,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) {
           final vehicleId = state.pathParameters['vehicleId'] ?? '';
           return VehicleDetailsScreen(vehicleId: vehicleId);
+        },
+      ),
+      screen(
+        path: AppRoutes.vehicleBooking,
+        builder: (context, state) {
+          final vehicleId = state.pathParameters['vehicleId'] ?? '';
+          return VehicleBookingScreen(vehicleId: vehicleId);
         },
       ),
       screen(

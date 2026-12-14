@@ -22,7 +22,7 @@
 		<string>mailto</string>
 	</array>
 	<key>CFBundleDisplayName</key>
-	<string>PP Travels &amp; Cab</string>
+	<string>PP Track</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

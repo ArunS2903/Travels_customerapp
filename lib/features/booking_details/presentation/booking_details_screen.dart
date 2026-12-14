@@ -469,6 +469,42 @@ class _BookingDetailsScreenState extends ConsumerState<BookingDetailsScreen> {
           ),
           const SizedBox(height: AppSpacing.lg),
 
+          // --- Vehicle ------------------------------------------------------
+          if (booking.vehicle != null || booking.vehicleTypeName.isNotEmpty) ...[
+            SectionCard(
+              title: 'Vehicle',
+              icon: Icons.directions_car_filled_rounded,
+              trailing: booking.vehicle == null
+                  ? null
+                  : TextButton(
+                      onPressed: () =>
+                          context.push(AppRoutes.bookingVehicleFor(booking.id)),
+                      child: const Text('View details'),
+                    ),
+              child: Column(
+                children: [
+                  InfoRow(
+                    label: 'Vehicle',
+                    value: booking.vehicle?.name ?? booking.vehicleTypeName,
+                  ),
+                  if ((booking.vehicle?.makeAndModel ?? '').isNotEmpty)
+                    InfoRow(
+                      label: 'Model',
+                      value: booking.vehicle!.makeAndModel,
+                    ),
+                  if (booking.status.isUpcoming &&
+                      (booking.vehicle?.registrationNumber ?? '').isNotEmpty)
+                    InfoRow(
+                      label: 'Vehicle number',
+                      value: booking.vehicle!.registrationNumber!,
+                      emphasised: true,
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+          ],
+
           // --- Route --------------------------------------------------------
           SectionCard(
             title: 'Route',

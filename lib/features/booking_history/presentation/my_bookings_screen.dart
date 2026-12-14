@@ -376,7 +376,6 @@ class _BookingTabViewState extends ConsumerState<_BookingTabView> {
             isPast: widget.tab != BookingTab.upcoming,
             onTapDetails: () =>
                 context.push(AppRoutes.bookingDetailsFor(booking.id)),
-            onBookAgain: () => context.go(AppRoutes.home),
           );
         },
       ),
@@ -389,13 +388,11 @@ class _BookingCard extends StatelessWidget {
     required this.booking,
     required this.isPast,
     required this.onTapDetails,
-    required this.onBookAgain,
   });
 
   final BookingSummary booking;
   final bool isPast;
   final VoidCallback onTapDetails;
-  final VoidCallback onBookAgain;
 
   Future<void> _callDriver(BuildContext context, String phone) async {
     final uri = Uri(scheme: 'tel', path: phone);
@@ -561,7 +558,8 @@ class _BookingCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      if ((booking.registrationNumber ?? '').isNotEmpty) ...[
+                      if (!isPast &&
+                          (booking.registrationNumber ?? '').isNotEmpty) ...[
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           child: Text(
@@ -641,69 +639,30 @@ class _BookingCard extends StatelessWidget {
 
                   const SizedBox(height: 12),
 
-                  // 5. Bottom action buttons matching screenshot
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: onTapDetails,
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size.fromHeight(40),
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(AppRadius.pill),
-                            ),
-                            side: BorderSide(
-                              color: appColors.homeBlue.withValues(alpha: 0.45),
-                            ),
-                            foregroundColor: appColors.homeNavy,
-                          ),
-                          icon: Icon(
-                            isPast
-                                ? Icons.receipt_long_outlined
-                                : Icons.visibility_outlined,
-                            size: 16,
-                            color: appColors.homeBlue,
-                          ),
-                          label: Text(
-                            isPast ? 'View Details' : 'View Details',
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+                  // 5. Single View Details action button
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: onTapDetails,
+                      style: ElevatedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(40),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        backgroundColor:
+                            isDark ? appColors.homeBlue : AppColors.homeNavy,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: isPast ? onBookAgain : onTapDetails,
-                          style: ElevatedButton.styleFrom(
-                            minimumSize: const Size.fromHeight(40),
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            backgroundColor:
-                                isDark ? appColors.homeBlue : AppColors.homeNavy,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(AppRadius.pill),
-                            ),
-                          ),
-                          icon: Icon(
-                            isPast
-                                ? Icons.refresh_rounded
-                                : Icons.share_location_rounded,
-                            size: 16,
-                          ),
-                          label: Text(
-                            isPast ? 'Book Again' : 'Track Booking',
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+                      icon: const Icon(Icons.visibility_outlined, size: 16),
+                      label: const Text(
+                        'View Details',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                    ],
+                    ),
                   ),
                 ],
               ),

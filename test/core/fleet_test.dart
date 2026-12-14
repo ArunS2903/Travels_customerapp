@@ -465,7 +465,7 @@ void main() {
       expect(controller.state.idempotencyKey, isNot(first));
     });
 
-    test('a reset keeps the pickup and nothing else', () {
+    test('a reset retains pickup and drop-off locations while clearing vehicle and dates', () {
       controller.setPeriod(
         startAt: DateTime(2026, 11, 12, 9),
         endAt: DateTime(2026, 11, 13, 9),
@@ -476,10 +476,12 @@ void main() {
 
       controller.reset();
 
-      expect(controller.state.pickup, isNotNull);
-      expect(controller.state.destination, isNull);
+      expect(controller.state.pickup, pickup);
+      expect(controller.state.destination, drop);
       expect(controller.state.startAt, isNull);
       expect(controller.state.vehicle, isNull);
+      expect(controller.state.quote, isNull);
+      expect(controller.state.idempotencyKey, isNull);
     });
   });
 

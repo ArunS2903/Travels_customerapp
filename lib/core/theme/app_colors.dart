@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// The palette, taken from the PP Travels & Cab logo.
+/// The palette, taken from the PP Track logo.
 ///
 /// The mark is a single gradient sweep - orange at the lower left, through red
 /// and pink, into purple at the lower right - and the palette is built so that
@@ -75,10 +75,7 @@ class AppColors {
   /// would read as a different button altogether. White text is 5.6:1 on the
   /// lighter end, so the label stays AA-legible along the whole sweep.
   static const LinearGradient ctaGradient = LinearGradient(
-    colors: [
-      Color(0xFF0050F2),
-      brand600,
-    ],
+    colors: [Color(0xFF0050F2), brand600],
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
   );

@@ -137,8 +137,10 @@ class _BookingConfirmationScreenState
     ref.invalidate(recentBookedDestinationsProvider);
 
     // Clear the draft so the back button cannot lead to a second submission of
-    // the same hire, keeping the pickup for convenience.
-    ref.read(bookingDraftProvider.notifier).reset();
+    // the same hire, while keeping the selected pickup and drop-off locations.
+    final draftNotifier = ref.read(bookingDraftProvider.notifier);
+    draftNotifier.reset();
+    draftNotifier.ensureDefaultTodayPeriod();
 
     // Immediately navigate to the Home page where the new booking is shown.
     context.go(AppRoutes.home);
@@ -242,7 +244,13 @@ class _BookingConfirmationScreenState
             title: 'Booking information',
             icon: Icons.event_note_rounded,
             trailing: TextButton(
-              onPressed: () => context.go(AppRoutes.home),
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go(AppRoutes.home);
+                }
+              },
               child: const Text('Change'),
             ),
             child: Column(

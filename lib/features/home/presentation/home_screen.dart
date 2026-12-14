@@ -19,14 +19,12 @@ import '../../authentication/providers/auth_controller.dart';
 import '../../booking_confirmation/providers/booking_creation_controller.dart';
 import '../../booking_confirmation/providers/booking_draft_controller.dart';
 import '../../booking_details/models/booking.dart';
-import '../../booking_history/providers/booking_history_providers.dart';
 import '../../fleet/providers/fleet_providers.dart';
 import '../../location/data/location_service.dart';
 import '../../location/presentation/place_search_screen.dart';
 import '../../location/providers/location_providers.dart';
 import '../../notifications/providers/notification_providers.dart';
 import '../../realtime/socket_service.dart';
-import '../../vehicle_selection/providers/vehicle_providers.dart';
 import 'widgets/booking_information_card.dart';
 import 'widgets/home_bottom_nav.dart';
 import 'widgets/home_exit_scope.dart';
@@ -34,8 +32,6 @@ import 'widgets/home_header.dart';
 import 'widgets/available_vehicles_section.dart';
 import 'widgets/home_promo_slider.dart';
 import 'widgets/quick_actions_row.dart';
-import 'widgets/recent_destinations_section.dart';
-import 'widgets/vehicle_category_strip.dart';
 
 /// The booking entry point, with current fleet and booking history.
 class HomeScreen extends ConsumerStatefulWidget {
@@ -190,11 +186,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Future<void> _refresh() async {
     ref.invalidate(currentPlaceProvider);
-    ref.invalidate(vehicleTypesProvider);
     // The fleet changes as other customers book, so a pull-to-refresh has to
     // re-ask rather than redraw the list it already has.
     ref.invalidate(allFleetVehiclesProvider);
-    ref.invalidate(recentBookedDestinationsProvider);
     ref.invalidate(unreadNotificationCountProvider);
     ref.invalidate(businessContactProvider);
     await ref.read(authControllerProvider.notifier).refreshProfile();
@@ -382,9 +376,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final customer = ref.watch(currentCustomerProvider);
     final draft = ref.watch(bookingDraftProvider);
     final locationState = ref.watch(currentPlaceProvider);
-    final recents =
-        ref.watch(recentBookedDestinationsProvider).asData?.value ??
-        const <Place>[];
     final latestBooking = ref.watch(latestCreatedBookingProvider);
     final unreadCount = ref
         .watch(unreadNotificationCountProvider)
@@ -514,34 +505,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                         const SizedBox(height: AppSpacing.lg),
 
-                        // 5. Vehicle categories, as a way in to the fleet.
-                        VehicleCategoryStrip(
-                          onTapViewAll: _openAvailableVehicles,
-                          onTapVehicle: (_) => _openAvailableVehicles(),
-                        ),
-
-                        const SizedBox(height: AppSpacing.lg),
-
-                        // 6. The fleet that can be hired now, straight from
-                        // the API, with its own loading, error and empty
-                        // states.
+                        // 5. Available vehicles ready to browse and book
+                        // directly from the homepage.
                         AvailableVehiclesSection(
                           onTapViewAll: _openAvailableVehicles,
                           onTapVehicle: (vehicle) => context.push(
                             AppRoutes.vehicleDetailsFor(vehicle.id),
                           ),
                         ),
-
-                        if (recents.isNotEmpty) ...[
-                          const SizedBox(height: AppSpacing.lg),
-                          RecentDestinationsSection(
-                            recents: recents,
-                            onSelect: ref
-                                .read(bookingDraftProvider.notifier)
-                                .setDestination,
-                            onSearchDestination: _chooseDestination,
-                          ),
-                        ],
                       ],
                     ),
                   ),
@@ -646,6 +617,52 @@ class _LatestBookingCard extends StatelessWidget {
                 dense: true,
                 pickupAddress: booking.pickup.address,
                 destinationAddress: booking.destination.address,
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Icon(
+                    Icons.directions_car_filled_rounded,
+                    size: 15,
+                    color: appColors.homeNavy,
+                  ),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      booking.vehicle?.name ?? booking.vehicleTypeName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: appColors.homeNavy,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  if (booking.status.isUpcoming &&
+                      (booking.vehicle?.registrationNumber ?? '')
+                          .isNotEmpty) ...[
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Text(
+                        '|',
+                        style: TextStyle(color: theme.colorScheme.outline),
+                      ),
+                    ),
+                    Icon(
+                      Icons.confirmation_number_rounded,
+                      size: 14,
+                      color: appColors.homeBlue,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      booking.vehicle!.registrationNumber!,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: appColors.homeNavy,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ],
               ),
               const SizedBox(height: 10),
               Row(

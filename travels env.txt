@@ -81,7 +81,7 @@ EMAIL_SENDER_NAME=PP Travels Service
 #   EMAIL_FROM="PP Travels Service <arunsivalingam29@gmail.com>"
 
 # Branding, used by the API, the OTP emails and the SMS messages.
-APP_NAME=PP Travels & Cab
+APP_NAME=PP Track
 
 # Where a code goes when the customer identified themselves by mobile number.
 #   email - to the address registered against that number (the policy here)
@@ -140,7 +140,7 @@ BOOKING_LATE_CANCEL_FEE=30
 # the app uses gateway checkout instead and the provider confirms the capture.
 # ---------------------------------------------------------------------------
 UPI_PAYEE_VPA=arun4315d29-2@okhdfcbank
-UPI_PAYEE_NAME=PP Travels & Cab
+UPI_PAYEE_NAME=PP Track
 UPI_CURRENCY=INR
 # ISO 18245 merchant category code, only if the payee is a registered merchant.
 UPI_MERCHANT_CODE=

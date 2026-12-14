@@ -171,7 +171,8 @@ class DriverAllocationCard extends StatelessWidget {
             ),
             if ((driver.driverCode ?? '').isNotEmpty)
               InfoRow(label: 'Driver ID', value: driver.driverCode!),
-            if ((driver.vehicleNumber ?? '').isNotEmpty)
+            if (booking.status.isUpcoming &&
+                (driver.vehicleNumber ?? '').isNotEmpty)
               InfoRow(label: 'Vehicle number', value: driver.vehicleNumber!),
             if (driver.assignedAt != null)
               InfoRow(

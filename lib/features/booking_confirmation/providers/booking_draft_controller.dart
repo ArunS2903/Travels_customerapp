@@ -172,6 +172,11 @@ class BookingDraftController extends StateNotifier<BookingDraft> {
   /// and carrying the selection across a date change would let the customer
   /// reach the confirmation screen holding a booking the server will refuse.
   void setPeriod({required DateTime startAt, required DateTime endAt}) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final startDay = DateTime(startAt.year, startAt.month, startAt.day);
+    if (startDay.isBefore(today)) return;
+
     final sameDates = state.startAt == startAt && state.endAt == endAt;
     if (sameDates) return;
 
@@ -195,8 +200,17 @@ class BookingDraftController extends StateNotifier<BookingDraft> {
 
   /// Ensures start and return dates default to today when not yet set.
   void ensureDefaultTodayPeriod({DateTime? now}) {
-    if (state.startAt != null && state.endAt != null) return;
     final current = now ?? DateTime.now();
+    final today = DateTime(current.year, current.month, current.day);
+    if (state.startAt != null && state.endAt != null) {
+      final startDay = DateTime(
+        state.startAt!.year,
+        state.startAt!.month,
+        state.startAt!.day,
+      );
+      if (!startDay.isBefore(today)) return;
+    }
+
     final nineAm = DateTime(current.year, current.month, current.day, 9);
     final minStart = current.add(const Duration(minutes: 30));
     final start = nineAm.isAfter(minStart) ? nineAm : minStart;
@@ -206,6 +220,11 @@ class BookingDraftController extends StateNotifier<BookingDraft> {
 
   /// Moves the start date, keeping same-day or multi-day span intact.
   void setStartDate(DateTime startAt) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final targetStartDay = DateTime(startAt.year, startAt.month, startAt.day);
+    if (targetStartDay.isBefore(today)) return;
+
     final previousStart = state.startAt;
     final previousEnd = state.endAt;
 
@@ -292,9 +311,12 @@ class BookingDraftController extends StateNotifier<BookingDraft> {
   }
 
   /// Called after a booking is successfully created, so the next one starts
-  /// clean while the pickup (usually the customer's current location) is kept.
-  void reset({bool keepPickup = true}) {
-    state = BookingDraft(pickup: keepPickup ? state.pickup : null);
+  /// clean while the selected pickup and drop-off locations are kept.
+  void reset({bool keepPickup = true, bool keepDestination = true}) {
+    state = BookingDraft(
+      pickup: keepPickup ? state.pickup : null,
+      destination: keepDestination ? state.destination : null,
+    );
   }
 }
 

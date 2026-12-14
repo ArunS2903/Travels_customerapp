@@ -114,17 +114,34 @@ class AppThemeColors extends ThemeExtension<AppThemeColors> {
       homeBlue: Color.lerp(homeBlue, other.homeBlue, t)!,
       homeSoftBlue: Color.lerp(homeSoftBlue, other.homeSoftBlue, t)!,
       homeBackground: Color.lerp(homeBackground, other.homeBackground, t)!,
-      homeSafetyAccent:
-          Color.lerp(homeSafetyAccent, other.homeSafetyAccent, t)!,
-      navBarBackground: Color.lerp(navBarBackground, other.navBarBackground, t)!,
+      homeSafetyAccent: Color.lerp(
+        homeSafetyAccent,
+        other.homeSafetyAccent,
+        t,
+      )!,
+      navBarBackground: Color.lerp(
+        navBarBackground,
+        other.navBarBackground,
+        t,
+      )!,
       navActivePill: Color.lerp(navActivePill, other.navActivePill, t)!,
       navActiveBorder: Color.lerp(navActiveBorder, other.navActiveBorder, t)!,
-      heroBannerGradient: t < 0.5 ? heroBannerGradient : other.heroBannerGradient,
-      safetyBannerGradient: t < 0.5 ? safetyBannerGradient : other.safetyBannerGradient,
-      cardElevationShadow:
-          Color.lerp(cardElevationShadow, other.cardElevationShadow, t)!,
-      logoBadgeBackground:
-          Color.lerp(logoBadgeBackground, other.logoBadgeBackground, t)!,
+      heroBannerGradient: t < 0.5
+          ? heroBannerGradient
+          : other.heroBannerGradient,
+      safetyBannerGradient: t < 0.5
+          ? safetyBannerGradient
+          : other.safetyBannerGradient,
+      cardElevationShadow: Color.lerp(
+        cardElevationShadow,
+        other.cardElevationShadow,
+        t,
+      )!,
+      logoBadgeBackground: Color.lerp(
+        logoBadgeBackground,
+        other.logoBadgeBackground,
+        t,
+      )!,
     );
   }
 }
@@ -137,7 +154,7 @@ extension AppThemeExtension on BuildContext {
           : AppThemeColors.light);
 }
 
-/// Light and dark themes, built from the PP Travels & Cab palette.
+/// Light and dark themes, built from the PP Track palette.
 ///
 /// Everything visual is configured here rather than per-widget, so a screen can
 /// be written with plain `ElevatedButton`s and `TextField`s and still look
@@ -164,26 +181,26 @@ class AppTheme {
   const AppTheme._();
 
   static ThemeData get light => _build(
-        brightness: Brightness.light,
-        background: AppColors.lightBackground,
-        surface: AppColors.lightSurface,
-        surfaceAlt: AppColors.lightSurfaceAlt,
-        border: AppColors.lightBorder,
-        textPrimary: AppColors.lightTextPrimary,
-        textSecondary: AppColors.lightTextSecondary,
-        textTertiary: AppColors.lightTextTertiary,
-      );
+    brightness: Brightness.light,
+    background: AppColors.lightBackground,
+    surface: AppColors.lightSurface,
+    surfaceAlt: AppColors.lightSurfaceAlt,
+    border: AppColors.lightBorder,
+    textPrimary: AppColors.lightTextPrimary,
+    textSecondary: AppColors.lightTextSecondary,
+    textTertiary: AppColors.lightTextTertiary,
+  );
 
   static ThemeData get dark => _build(
-        brightness: Brightness.dark,
-        background: AppColors.darkBackground,
-        surface: AppColors.darkSurface,
-        surfaceAlt: AppColors.darkSurfaceAlt,
-        border: AppColors.darkBorder,
-        textPrimary: AppColors.darkTextPrimary,
-        textSecondary: AppColors.darkTextSecondary,
-        textTertiary: AppColors.darkTextTertiary,
-      );
+    brightness: Brightness.dark,
+    background: AppColors.darkBackground,
+    surface: AppColors.darkSurface,
+    surfaceAlt: AppColors.darkSurfaceAlt,
+    border: AppColors.darkBorder,
+    textPrimary: AppColors.darkTextPrimary,
+    textSecondary: AppColors.darkTextSecondary,
+    textTertiary: AppColors.darkTextTertiary,
+  );
 
   static ThemeData _build({
     required Brightness brightness,
@@ -264,14 +281,18 @@ class AppTheme {
           color: isDark ? textPrimary : AppColors.homeNavy,
           fontWeight: FontWeight.w800,
         ),
-        systemOverlayStyle: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        systemOverlayStyle: isDark
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark,
       ),
 
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: brandPrimary,
           foregroundColor: onBrandPrimary,
-          disabledBackgroundColor: isDark ? AppColors.darkSurfaceAlt : AppColors.lightBorder,
+          disabledBackgroundColor: isDark
+              ? AppColors.darkSurfaceAlt
+              : AppColors.lightBorder,
           disabledForegroundColor: textTertiary,
           minimumSize: const Size.fromHeight(52),
           elevation: 0,
@@ -303,7 +324,10 @@ class AppTheme {
         style: TextButton.styleFrom(
           foregroundColor: brandPrimary,
           textStyle: textTheme.labelLarge,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xs,
+          ),
           minimumSize: const Size(0, AppSpacing.minTapTarget),
         ),
       ),
@@ -369,7 +393,9 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         modalBackgroundColor: surface,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.sheet),
+          ),
         ),
         showDragHandle: true,
         dragHandleColor: textTertiary,
@@ -378,7 +404,9 @@ class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sheet)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.sheet),
+        ),
         iconColor: brandPrimary,
         titleTextStyle: textTheme.titleLarge,
         contentTextStyle: textTheme.bodyMedium?.copyWith(color: textSecondary),
@@ -390,8 +418,13 @@ class AppTheme {
         checkmarkColor: brandPrimary,
         side: BorderSide(color: border),
         labelStyle: textTheme.labelMedium?.copyWith(color: textPrimary),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.pill)),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+        ),
       ),
 
       snackBarTheme: SnackBarThemeData(
@@ -402,7 +435,9 @@ class AppTheme {
         // scheme does.
         actionTextColor: AppColors.brand300,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
         insetPadding: const EdgeInsets.all(AppSpacing.lg),
       ),
 
@@ -420,7 +455,9 @@ class AppTheme {
         backgroundColor: surface,
         selectedItemColor: brandPrimary,
         unselectedItemColor: textTertiary,
-        selectedLabelStyle: textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w700),
+        selectedLabelStyle: textTheme.labelSmall?.copyWith(
+          fontWeight: FontWeight.w700,
+        ),
         unselectedLabelStyle: textTheme.labelSmall,
         type: BottomNavigationBarType.fixed,
         elevation: 0,
@@ -428,10 +465,12 @@ class AppTheme {
 
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? Colors.white : surface,
+          (states) =>
+              states.contains(WidgetState.selected) ? Colors.white : surface,
         ),
         trackColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? brandPrimary : surfaceAlt,
+          (states) =>
+              states.contains(WidgetState.selected) ? brandPrimary : surfaceAlt,
         ),
       ),
 
@@ -440,31 +479,42 @@ class AppTheme {
         height: 68,
         elevation: 0,
         indicatorColor: colorScheme.secondaryContainer,
-        indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
         surfaceTintColor: Colors.transparent,
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
             size: 22,
-            color: states.contains(WidgetState.selected) ? brandPrimary : textSecondary,
+            color: states.contains(WidgetState.selected)
+                ? brandPrimary
+                : textSecondary,
           ),
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => textTheme.labelSmall?.copyWith(
-            fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
-            color: states.contains(WidgetState.selected) ? brandPrimary : textSecondary,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w700
+                : FontWeight.w500,
+            color: states.contains(WidgetState.selected)
+                ? brandPrimary
+                : textSecondary,
           ),
         ),
       ),
 
       radioTheme: RadioThemeData(
         fillColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? brandPrimary : border,
+          (states) =>
+              states.contains(WidgetState.selected) ? brandPrimary : border,
         ),
       ),
 
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? brandPrimary : Colors.transparent,
+          (states) => states.contains(WidgetState.selected)
+              ? brandPrimary
+              : Colors.transparent,
         ),
         checkColor: WidgetStatePropertyAll(onBrandPrimary),
         side: BorderSide(color: border, width: 1.4),
@@ -481,7 +531,10 @@ class AppTheme {
         selectedTileColor: isDark ? AppColors.brand900 : AppColors.brandSoft,
         titleTextStyle: textTheme.bodyLarge,
         subtitleTextStyle: textTheme.bodySmall?.copyWith(color: textSecondary),
-        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.xs,
+        ),
         minVerticalPadding: AppSpacing.md,
       ),
 

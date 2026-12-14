@@ -2,14 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/network/api_exception.dart';
-import '../../../core/providers/app_providers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../shared/models/place.dart';
 import '../../../shared/widgets/app_page_header.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/primary_button.dart';
@@ -17,7 +14,6 @@ import '../../../shared/widgets/section_card.dart';
 import '../../../shared/widgets/state_views.dart';
 import '../../../shared/widgets/status_chip.dart';
 import '../../booking_confirmation/providers/booking_draft_controller.dart';
-import '../../location/presentation/place_search_screen.dart';
 import '../models/fleet_vehicle.dart';
 import '../providers/fleet_providers.dart';
 import '../providers/vehicle_cache.dart';
@@ -38,8 +34,6 @@ class VehicleDetailsScreen extends ConsumerStatefulWidget {
 }
 
 class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
-  bool _isSelecting = false;
-
   Future<void> _refresh() async {
     ref.invalidate(vehicleDetailProvider(widget.vehicleId));
     ref.invalidate(vehicleAvailabilityProvider(widget.vehicleId));
@@ -118,77 +112,8 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
         );
   }
 
-  Future<void> _selectVehicle(FleetVehicle vehicle) async {
-    var draft = ref.read(bookingDraftProvider);
-    final period = draft.period;
-
-    if (period == null) {
-      await _pickDates(draft);
-      return;
-    }
-
-    if (draft.pickup == null) {
-      final pickedPickup = await context.push<Place>(
-        AppRoutes.placeSearch,
-        extra: const PlaceSearchArgs(target: PlaceSearchTarget.pickup),
-      );
-      if (!mounted || pickedPickup == null) return;
-      ref.read(bookingDraftProvider.notifier).setPickup(pickedPickup);
-      draft = ref.read(bookingDraftProvider);
-    }
-
-    if (draft.destination == null) {
-      final pickedDestination = await context.push<Place>(
-        AppRoutes.placeSearch,
-        extra: PlaceSearchArgs(
-          target: PlaceSearchTarget.destination,
-          nearLatitude: draft.pickup?.latitude,
-          nearLongitude: draft.pickup?.longitude,
-        ),
-      );
-      if (!mounted || pickedDestination == null) return;
-      ref.read(bookingDraftProvider.notifier).setDestination(pickedDestination);
-      draft = ref.read(bookingDraftProvider);
-    }
-
-    if (!draft.isReadyToSearch) {
-      AppFeedback.showInfo(
-        context,
-        'Choose a different drop location before booking.',
-      );
-      return;
-    }
-
-    setState(() => _isSelecting = true);
-
-    try {
-      final quote = await ref
-          .read(fleetRepositoryProvider)
-          .quoteHire(vehicleId: vehicle.id, period: period);
-
-      if (!mounted) return;
-
-      if (!quote.isAvailable) {
-        AppFeedback.showError(
-          context,
-          quote.conflictingDays.isEmpty
-              ? '${vehicle.name} is already booked for these dates. Please choose another vehicle.'
-              : '${vehicle.name} is already booked on ${quote.conflictingDays.join(', ')}. '
-                    'Choose different dates or another vehicle.',
-        );
-        ref.invalidate(vehicleAvailabilityProvider(widget.vehicleId));
-        return;
-      }
-
-      ref
-          .read(bookingDraftProvider.notifier)
-          .selectVehicle(quote.vehicle, quote: quote);
-      context.push(AppRoutes.bookingConfirmation);
-    } on ApiException catch (error) {
-      if (mounted) AppFeedback.showError(context, error);
-    } finally {
-      if (mounted) setState(() => _isSelecting = false);
-    }
+  void _startBooking(FleetVehicle vehicle) {
+    context.push(AppRoutes.vehicleBookingFor(vehicle.id));
   }
 
   @override
@@ -474,7 +399,6 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
     final theme = Theme.of(context);
     final appColors = context.appColors;
     final period = draft.period;
-    final isBlocked = status != VehicleAvailabilityState.available;
 
     return Container(
       padding: EdgeInsets.fromLTRB(
@@ -490,17 +414,7 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (period == null)
-            PrimaryButton(
-              label: status == VehicleAvailabilityState.alreadyBooked
-                  ? 'Check Free Dates to Book'
-                  : 'Select Dates to Book',
-              icon: Icons.calendar_month_rounded,
-              onPressed: vehicle.isUnderMaintenance
-                  ? null
-                  : () => _pickDates(draft),
-            )
-          else ...[
+          if (period != null) ...[
             Row(
               children: [
                 Expanded(
@@ -512,13 +426,17 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
                         ' (${period.days == 1 ? '1 day' : '${period.days} days'})',
                         style: theme.textTheme.labelSmall,
                       ),
-                      if (quote?.isAvailable == true) Text(
-                        Formatters.money(quote!.amountDue, symbol: quote.currencySymbol),
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          color: appColors.homeNavy,
-                          fontWeight: FontWeight.w800,
+                      if (quote?.isAvailable == true)
+                        Text(
+                          Formatters.money(
+                            quote!.amountDue,
+                            symbol: quote.currencySymbol,
+                          ),
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            color: appColors.homeNavy,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -529,22 +447,18 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
-            PrimaryButton(
-              label: switch (status) {
-                VehicleAvailabilityState.alreadyBooked => 'Already Booked for Selected Dates',
-                VehicleAvailabilityState.underMaintenance => 'Under Maintenance',
-                VehicleAvailabilityState.unknown => 'Availability unavailable',
-                VehicleAvailabilityState.available => 'Book This Vehicle',
-              },
-              icon: status == VehicleAvailabilityState.alreadyBooked
-                  ? Icons.event_busy_rounded
-                  : Icons.event_available_rounded,
-              isLoading: _isSelecting,
-              onPressed: _isSelecting || isBlocked
-                  ? null
-                  : () => _selectVehicle(vehicle),
-            ),
           ],
+          PrimaryButton(
+            label: vehicle.isUnderMaintenance
+                ? 'Under Maintenance'
+                : 'Book This Vehicle',
+            icon: vehicle.isUnderMaintenance
+                ? Icons.build_rounded
+                : Icons.event_available_rounded,
+            onPressed: vehicle.isUnderMaintenance
+                ? null
+                : () => _startBooking(vehicle),
+          ),
         ],
       ),
     );

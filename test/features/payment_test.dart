@@ -12,21 +12,24 @@ import 'package:flutter_test/flutter_test.dart';
 /// the two would offer them on an unverified claim.
 void main() {
   group('BookingPayment', () {
-    test('reads the verification flag rather than inferring it from status', () {
-      final payment = BookingPayment.fromJson(const {
-        'status': 'Awaiting Verification',
-        'amount': 3200,
-        'isPaid': false,
-        'isTruePayment': false,
-        'awaitingVerification': true,
-        'transactionId': '432199887766',
-      });
+    test(
+      'reads the verification flag rather than inferring it from status',
+      () {
+        final payment = BookingPayment.fromJson(const {
+          'status': 'Awaiting Verification',
+          'amount': 3200,
+          'isPaid': false,
+          'isTruePayment': false,
+          'awaitingVerification': true,
+          'transactionId': '432199887766',
+        });
 
-      expect(payment.isPaid, isFalse);
-      expect(payment.isTruePayment, isFalse);
-      expect(payment.awaitingVerification, isTrue);
-      expect(payment.transactionId, '432199887766');
-    });
+        expect(payment.isPaid, isFalse);
+        expect(payment.isTruePayment, isFalse);
+        expect(payment.awaitingVerification, isTrue);
+        expect(payment.transactionId, '432199887766');
+      },
+    );
 
     test('a verified payment carries who proved it and when', () {
       final payment = BookingPayment.fromJson(const {
@@ -46,7 +49,10 @@ void main() {
     /// so false is the honest default rather than a missing value the UI would
     /// have to treat as true.
     test('defaults to unverified when the server did not say', () {
-      final payment = BookingPayment.fromJson(const {'status': 'Paid', 'isPaid': true});
+      final payment = BookingPayment.fromJson(const {
+        'status': 'Paid',
+        'isPaid': true,
+      });
       expect(payment.isTruePayment, isFalse);
       expect(payment.verifiedBy, isNull);
     });
@@ -88,7 +94,10 @@ void main() {
     });
 
     test('only those two are offered for a new hire', () {
-      expect(PaymentMethod.offeredForHire, [PaymentMethod.gpay, PaymentMethod.cash]);
+      expect(PaymentMethod.offeredForHire, [
+        PaymentMethod.gpay,
+        PaymentMethod.cash,
+      ]);
       expect(PaymentMethod.upi.isOfferedForHire, isFalse);
       expect(PaymentMethod.card.isOfferedForHire, isFalse);
     });
@@ -103,17 +112,20 @@ void main() {
   group('ServerCapabilities', () {
     test('reads the online payment mode and the UPI payee', () {
       final capabilities = ServerCapabilities.fromJson(const {
-        'appName': 'PP Travels & Cab',
+        'appName': 'PP Track',
         'paymentMethods': ['GPay', 'Cash'],
-        'paymentMethodLabels': {'GPay': 'Online Payment', 'Cash': 'Cash on Pay'},
-        'upi': {'vpa': 'arun4315d29-2@okhdfcbank', 'name': 'PP Travels & Cab'},
+        'paymentMethodLabels': {
+          'GPay': 'Online Payment',
+          'Cash': 'Cash on Pay',
+        },
+        'upi': {'vpa': 'arun4315d29-2@okhdfcbank', 'name': 'PP Track'},
         'features': {
           'onlinePaymentMode': 'upi',
           'paymentNeedsVerification': true,
         },
       });
 
-      expect(capabilities.appName, 'PP Travels & Cab');
+      expect(capabilities.appName, 'PP Track');
       expect(capabilities.hasOnlinePayments, isTrue);
       expect(capabilities.usesDirectUpi, isTrue);
       expect(capabilities.paymentNeedsVerification, isTrue);
@@ -125,7 +137,10 @@ void main() {
     /// reference afterwards - the branch in the booking screen turns on this.
     test('a gateway deployment does not use the direct-UPI flow', () {
       final capabilities = ServerCapabilities.fromJson(const {
-        'features': {'onlinePaymentMode': 'razorpay', 'paymentNeedsVerification': false},
+        'features': {
+          'onlinePaymentMode': 'razorpay',
+          'paymentNeedsVerification': false,
+        },
       });
 
       expect(capabilities.hasOnlinePayments, isTrue);
@@ -153,7 +168,7 @@ void main() {
           'intentUrl': 'upi://pay?pa=arun4315d29-2%40okhdfcbank&am=3200.00',
           'gpayUrl': 'tez://upi/pay?pa=arun4315d29-2%40okhdfcbank&am=3200.00',
           'payeeVpa': 'arun4315d29-2@okhdfcbank',
-          'payeeName': 'PP Travels & Cab',
+          'payeeName': 'PP Track',
           'amount': 3200,
           'currencySymbol': '₹',
           'reference': 'TX000042',
