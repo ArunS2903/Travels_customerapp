@@ -97,7 +97,7 @@ OTP_PHONE_DELIVERY=sms
 
 # Empty falls back to a straight-line distance estimate, and every fare
 # response is flagged `isApproximate`. Required in production.
-GOOGLE_MAPS_SERVER_KEY=AIzaSyB9baWW0eiJp4kMnX1IUAzp1K7ioDxSIbg
+GOOGLE_MAPS_SERVER_KEY=AIzaSyC6YWSEfzxc3L0TAsPaq8kdhONwecVBYeI
 HAVERSINE_ROAD_FACTOR=1.35
 FALLBACK_AVG_SPEED_KMPH=26
 

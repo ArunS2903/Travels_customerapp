@@ -19,8 +19,12 @@ import '../../../booking_details/models/booking.dart';
 ///     to.
 ///   - otherwise `GET /public/business-contact`, the current details.
 ///
-/// Nothing here is hardcoded. When the admin has configured no contact details
-/// the card says so plainly instead of inventing a number.
+/// Where the API has published nothing, the live path falls back to the
+/// operator's own details (see `BusinessContact.fallback`), so this card always
+/// has a number to offer. The "not published yet" line is still reachable
+/// through [snapshot]: an old booking made before any contact details existed
+/// captured none, and inventing them after the fact would be a lie about what
+/// the customer was told at the time.
 class BusinessContactCard extends ConsumerWidget {
   const BusinessContactCard({
     super.key,
@@ -57,6 +61,7 @@ class BusinessContactCard extends ConsumerWidget {
         businessName: captured.businessName,
         contactName: captured.adminContactName,
         phone: captured.callNumber,
+        phoneDisplay: captured.callNumber,
         email: captured.emailAddress,
         note: 'These are the details recorded when you made this booking.',
       );
@@ -93,6 +98,7 @@ class BusinessContactCard extends ConsumerWidget {
         businessName: contact.businessName,
         contactName: contact.adminContactName,
         phone: contact.callNumber,
+        phoneDisplay: contact.callNumberDisplay,
         email: contact.emailAddress,
         address: contact.address,
         supportHours: contact.supportHours,
@@ -107,6 +113,7 @@ class BusinessContactCard extends ConsumerWidget {
     required String? businessName,
     String? contactName,
     String? phone,
+    String? phoneDisplay,
     String? email,
     String? address,
     String? supportHours,
@@ -146,7 +153,9 @@ class BusinessContactCard extends ConsumerWidget {
             _ContactAction(
               icon: Icons.call_rounded,
               label: 'Call',
-              value: phone!,
+              // Shown grouped, dialled unseparated: `Uri(scheme: 'tel')`
+              // percent-encodes a space and some diallers refuse the result.
+              value: phoneDisplay ?? phone!,
               onTap: () => _launch(
                 context,
                 Uri(scheme: 'tel', path: phone),

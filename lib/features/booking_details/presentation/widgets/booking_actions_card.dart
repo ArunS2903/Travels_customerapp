@@ -236,6 +236,9 @@ class _ContactSheet extends ConsumerWidget {
     final contactName =
         snapshot?.adminContactName ?? live?.adminContactName;
     final phone = snapshot?.callNumber ?? live?.callNumber;
+    // The snapshot holds only the raw number it was given; the live record can
+    // also say how that number reads.
+    final phoneDisplay = snapshot?.callNumber ?? live?.callNumberDisplay;
     final email = snapshot?.emailAddress ?? live?.emailAddress;
     final whatsapp = live?.whatsappNumber;
 
@@ -262,7 +265,9 @@ class _ContactSheet extends ConsumerWidget {
               _ContactRow(
                 icon: Icons.call_rounded,
                 label: 'Call us',
-                value: phone!,
+                // Grouped for reading; the `tel:` below dials the unseparated
+                // form, because a percent-encoded space breaks some diallers.
+                value: phoneDisplay ?? phone!,
                 onTap: () => _launch(
                   context,
                   Uri(scheme: 'tel', path: phone),

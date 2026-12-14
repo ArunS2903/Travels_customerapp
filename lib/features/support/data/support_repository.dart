@@ -10,11 +10,30 @@ class SupportRepository {
 
   /// The official contact details. Unauthenticated, so the support screen works
   /// before sign-in.
+  ///
+  /// This never fails. A customer opens support because something has gone
+  /// wrong with their trip, and answering them with a retry button instead of a
+  /// phone number compounds it - so a request that does not come back leaves
+  /// [BusinessContact.fallback] on the screen, which is the operator's own
+  /// published number and address.
+  ///
+  /// The trade is deliberate and narrow: the details shown offline are the ones
+  /// compiled into the build rather than the operator's latest. They are the
+  /// same desk, and a stale number a customer can dial beats a live one they
+  /// cannot see. Once the admin record is filled in, the served values win every
+  /// field they carry.
   Future<BusinessContact> fetchBusinessContact() async {
-    final data = await _client.get(ApiEndpoints.businessContact);
-    return BusinessContact.fromJson(
-      Map<String, dynamic>.from(data['businessContact'] as Map),
-    );
+    try {
+      final data = await _client.get(ApiEndpoints.businessContact);
+      return BusinessContact.fromJson(
+        Map<String, dynamic>.from(data['businessContact'] as Map),
+      );
+    } on Object {
+      // 404 BUSINESS_CONTACT_NOT_CONFIGURED is the expected answer today; a
+      // dead connection or a malformed body gets the same treatment, because
+      // the customer's need is identical in all three.
+      return BusinessContact.fallback();
+    }
   }
 
   /// Which optional integrations this deployment has, plus the enum
