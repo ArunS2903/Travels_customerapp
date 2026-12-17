@@ -1,11 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/theme/app_theme.dart';
-
 enum BottomNavTab { home, bookings, support, help }
 
-/// Fixed bottom navigation bar with Home / Bookings / Support / Help.
 class HomeBottomNav extends StatelessWidget {
   const HomeBottomNav({
     super.key,
@@ -24,131 +20,46 @@ class HomeBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final appColors = context.appColors;
-    final bottomPadding = MediaQuery.paddingOf(context).bottom;
-
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        10,
-        6,
-        10,
-        4 + bottomPadding,
-      ),
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: appColors.navBarBackground,
         border: Border(
-          top: BorderSide(color: theme.colorScheme.outline),
+          top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: appColors.cardElevationShadow,
-            blurRadius: 14,
-            offset: const Offset(0, -3),
+      ),
+      child: NavigationBar(
+        selectedIndex: activeTab.index,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        onDestinationSelected: (index) {
+          final action = switch (BottomNavTab.values[index]) {
+            BottomNavTab.home => onTapHome,
+            BottomNavTab.bookings => onTapBookings,
+            BottomNavTab.support => onTapSupport,
+            BottomNavTab.help => onTapHelp,
+          };
+          action();
+        },
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded),
+            label: 'Home',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.event_note_outlined),
+            selectedIcon: Icon(Icons.event_note_rounded),
+            label: 'Bookings',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.headset_mic_outlined),
+            selectedIcon: Icon(Icons.headset_mic_rounded),
+            label: 'Support',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.help_outline_rounded),
+            selectedIcon: Icon(Icons.help_rounded),
+            label: 'Help',
           ),
         ],
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _NavItem(
-              icon: Icons.home_rounded,
-              label: 'Home',
-              isActive: activeTab == BottomNavTab.home,
-              onTap: onTapHome,
-            ),
-          ),
-          Expanded(
-            child: _NavItem(
-              icon: Icons.event_note_rounded,
-              label: 'Bookings',
-              isActive: activeTab == BottomNavTab.bookings,
-              onTap: onTapBookings,
-            ),
-          ),
-          Expanded(
-            child: _NavItem(
-              icon: Icons.headset_mic_rounded,
-              label: 'Support',
-              isActive: activeTab == BottomNavTab.support,
-              onTap: onTapSupport,
-            ),
-          ),
-          Expanded(
-            child: _NavItem(
-              icon: Icons.help_outline_rounded,
-              label: 'Help',
-              isActive: activeTab == BottomNavTab.help,
-              onTap: onTapHelp,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _NavItem extends StatelessWidget {
-  const _NavItem({
-    required this.icon,
-    required this.label,
-    required this.isActive,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool isActive;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final appColors = context.appColors;
-
-    final activeColor = appColors.homeBlue;
-    final inactiveColor = theme.colorScheme.onSurfaceVariant;
-
-    return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        child: Padding(
-          padding: const EdgeInsets.only(top: 6, bottom: 2),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 24,
-                color: isActive ? activeColor : inactiveColor,
-              ),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: isActive ? activeColor : inactiveColor,
-                  fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                  fontSize: 11.5,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 4),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                height: 2.5,
-                width: isActive ? 42 : 0,
-                decoration: BoxDecoration(
-                  color: isActive ? activeColor : Colors.transparent,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

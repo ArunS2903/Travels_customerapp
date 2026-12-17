@@ -1,4 +1,5 @@
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 /// Decodes Google's encoded polyline format into map points.
 ///
@@ -72,9 +73,14 @@ class PolylineDecoder {
       if (point.longitude > maxLng) maxLng = point.longitude;
     }
 
+    final south = (minLat - padding).clamp(-90.0, 90.0);
+    final north = (maxLat + padding).clamp(-90.0, 90.0);
+    final west = (minLng - padding).clamp(-180.0, 180.0);
+    final east = (maxLng + padding).clamp(-180.0, 180.0);
+
     return LatLngBounds(
-      southwest: LatLng(minLat - padding, minLng - padding),
-      northeast: LatLng(maxLat + padding, maxLng + padding),
+      LatLng(south, west),
+      LatLng(north, east),
     );
   }
 }

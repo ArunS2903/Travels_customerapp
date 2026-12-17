@@ -6,6 +6,7 @@ import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../shared/widgets/app_page_header.dart';
 import '../../../shared/widgets/state_views.dart';
 import '../../booking_confirmation/providers/booking_draft_controller.dart';
 import '../models/fleet_vehicle.dart';
@@ -39,19 +40,25 @@ class _AvailableVehiclesScreenState
   VehicleAvailabilityState _statusFor(
     FleetVehicle vehicle,
     Set<String>? freeForPeriodIds,
+    {required bool hasPeriod, required bool hasCompleteAvailability}
   ) {
     if (vehicle.isUnderMaintenance) {
       return VehicleAvailabilityState.underMaintenance;
     }
-    if (freeForPeriodIds != null) {
-      return freeForPeriodIds.contains(vehicle.id)
-          ? VehicleAvailabilityState.available
-          : VehicleAvailabilityState.alreadyBooked;
+    if (hasPeriod) {
+      if (freeForPeriodIds?.contains(vehicle.id) == true) {
+        return VehicleAvailabilityState.available;
+      }
+      return hasCompleteAvailability
+          ? VehicleAvailabilityState.alreadyBooked
+          : VehicleAvailabilityState.unknown;
     }
-    if (vehicle.availabilityStatus == 'booked' || !vehicle.isAvailable) {
+    if (vehicle.availabilityStatus == 'booked') {
       return VehicleAvailabilityState.alreadyBooked;
     }
-    return VehicleAvailabilityState.available;
+    return vehicle.isAvailable
+        ? VehicleAvailabilityState.available
+        : VehicleAvailabilityState.unknown;
   }
 
   Future<void> _pickDates(BookingDraft draft) async {
@@ -124,9 +131,10 @@ class _AvailableVehiclesScreenState
       data: (page) => page.items.map((v) => v.id).toSet(),
       orElse: () => null,
     );
+    final hasCompleteAvailability = availableForPeriodState?.asData?.value.hasMore == false;
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: AppPageHeader(
         title: const Text('Available Vehicles'),
         actions: [
           IconButton(
@@ -165,7 +173,7 @@ class _AvailableVehiclesScreenState
                     .map(
                       (vehicle) => (
                         vehicle: vehicle,
-                        status: _statusFor(vehicle, freeIds),
+                        status: _statusFor(vehicle, freeIds, hasPeriod: period != null, hasCompleteAvailability: hasCompleteAvailability),
                       ),
                     )
                     .toList();
@@ -249,7 +257,6 @@ class _AvailableVehiclesScreenState
                       final entry = filtered[index - 1];
                       return VehicleCard(
                         vehicle: entry.vehicle,
-                        days: period?.days ?? 0,
                         availabilityState: entry.status,
                         isSelected: draft.vehicle?.id == entry.vehicle.id,
                         onTap: () => context.push(

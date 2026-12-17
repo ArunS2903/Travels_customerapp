@@ -21,14 +21,16 @@ class AuthSession {
   final DateTime? refreshTokenExpiresAt;
 
   factory AuthSession.fromJson(Map<String, dynamic> json) => AuthSession(
-        customer: Customer.fromJson(Map<String, dynamic>.from(json['customer'] as Map)),
-        accessToken: json['accessToken'] as String,
-        refreshToken: json['refreshToken'] as String,
-        accessTokenExpiresIn: (json['accessTokenExpiresIn'] as num?)?.toInt(),
-        refreshTokenExpiresAt: json['refreshTokenExpiresAt'] is String
-            ? DateTime.tryParse(json['refreshTokenExpiresAt'] as String)
-            : null,
-      );
+    customer: Customer.fromJson(
+      Map<String, dynamic>.from(json['customer'] as Map),
+    ),
+    accessToken: json['accessToken'] as String,
+    refreshToken: json['refreshToken'] as String,
+    accessTokenExpiresIn: (json['accessTokenExpiresIn'] as num?)?.toInt(),
+    refreshTokenExpiresAt: json['refreshTokenExpiresAt'] is String
+        ? DateTime.tryParse(json['refreshTokenExpiresAt'] as String)
+        : null,
+  );
 }
 
 /// Result of `POST /auth/send-otp` and `POST /auth/forgot-password`.
@@ -46,7 +48,7 @@ class OtpChallenge {
   /// working on the right account.
   final String maskedDestination;
 
-  /// Where the code was actually sent: `email` or `sms`.
+  /// Where the code was actually sent: `email`, `sms`, or `whatsapp`.
   ///
   /// These are two different facts and the screen needs both. A customer signs
   /// in with their *mobile number*, but the deployment emails the code to the
@@ -82,17 +84,18 @@ class OtpChallenge {
   bool get isDevelopmentCode => devOtp != null && devOtp!.isNotEmpty;
 
   factory OtpChallenge.fromJson(Map<String, dynamic> json) => OtpChallenge(
-        maskedDestination: (json['maskedDestination'] ?? '') as String,
-        deliveryChannel: (json['deliveryChannel'] ?? 'sms') as String,
-        deliveredTo: json['deliveredTo'] as String?,
-        expiresInSeconds: (json['expiresInSeconds'] as num?)?.toInt() ?? 300,
-        resendInSeconds: (json['resendInSeconds'] as num?)?.toInt() ?? 30,
-        /// Discarded unless this is a development build, so a release binary
-        /// cannot display a code even if a server wrongly returns one. Reading
-        /// it here rather than in the widget keeps the guard in one place and
-        /// off the rendering path.
-        devOtp: AppConfig.showDevelopmentOtp ? json['devOtp'] as String? : null,
-      );
+    maskedDestination: (json['maskedDestination'] ?? '') as String,
+    deliveryChannel: (json['deliveryChannel'] ?? 'sms') as String,
+    deliveredTo: json['deliveredTo'] as String?,
+    expiresInSeconds: (json['expiresInSeconds'] as num?)?.toInt() ?? 300,
+    resendInSeconds: (json['resendInSeconds'] as num?)?.toInt() ?? 30,
+
+    /// Discarded unless this is a development build, so a release binary
+    /// cannot display a code even if a server wrongly returns one. Reading
+    /// it here rather than in the widget keeps the guard in one place and
+    /// off the rendering path.
+    devOtp: AppConfig.showDevelopmentOtp ? json['devOtp'] as String? : null,
+  );
 }
 
 /// Result of verifying an OTP for a purpose other than login: a one-use token
@@ -103,7 +106,8 @@ class OtpVerification {
   final String verificationToken;
   final DateTime? expiresAt;
 
-  factory OtpVerification.fromJson(Map<String, dynamic> json) => OtpVerification(
+  factory OtpVerification.fromJson(Map<String, dynamic> json) =>
+      OtpVerification(
         verificationToken: json['verificationToken'] as String,
         expiresAt: json['verificationTokenExpiresAt'] is String
             ? DateTime.tryParse(json['verificationTokenExpiresAt'] as String)

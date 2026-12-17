@@ -2,21 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/network/api_exception.dart';
-import '../../../core/providers/app_providers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../shared/models/place.dart';
+import '../../../shared/widgets/app_page_header.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/section_card.dart';
 import '../../../shared/widgets/state_views.dart';
 import '../../../shared/widgets/status_chip.dart';
 import '../../booking_confirmation/providers/booking_draft_controller.dart';
-import '../../location/presentation/place_search_screen.dart';
 import '../models/fleet_vehicle.dart';
 import '../providers/fleet_providers.dart';
 import '../providers/vehicle_cache.dart';
@@ -37,11 +34,13 @@ class VehicleDetailsScreen extends ConsumerStatefulWidget {
 }
 
 class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
-  bool _isSelecting = false;
-
   Future<void> _refresh() async {
     ref.invalidate(vehicleDetailProvider(widget.vehicleId));
     ref.invalidate(vehicleAvailabilityProvider(widget.vehicleId));
+    final period = ref.read(bookingDraftProvider).period;
+    if (period != null) {
+      ref.invalidate(hireQuoteProvider(HireQuoteRequest(vehicleId: widget.vehicleId, period: period)));
+    }
     await ref.read(vehicleDetailProvider(widget.vehicleId).future);
   }
 
@@ -49,31 +48,19 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
   /// Maintenance for the selected period (or current status when no period is set).
   VehicleAvailabilityState _resolveAvailabilityState(
     FleetVehicle vehicle,
-    VehicleAvailability? availability,
+    HireQuote? quote,
     HirePeriod? period,
   ) {
-    if (vehicle.isUnderMaintenance || (availability?.underMaintenance ?? false)) {
+    if (vehicle.isUnderMaintenance) {
       return VehicleAvailabilityState.underMaintenance;
     }
 
-    if (period != null && availability != null) {
-      var cursor = DateUtils.dateOnly(period.startAt);
-      final endDay = DateUtils.dateOnly(period.endAt);
-      do {
-        if (availability.isTaken(cursor)) {
-          return VehicleAvailabilityState.alreadyBooked;
-        }
-        cursor = cursor.add(const Duration(days: 1));
-      } while (cursor.isBefore(endDay));
-      return VehicleAvailabilityState.available;
+    if (period != null) {
+      if (quote == null) return VehicleAvailabilityState.unknown;
+      return quote.isAvailable ? VehicleAvailabilityState.available : VehicleAvailabilityState.alreadyBooked;
     }
-
-    if (vehicle.availabilityStatus == 'booked' ||
-        !vehicle.isAvailable ||
-        (availability?.isTaken(DateTime.now()) ?? false)) {
-      return VehicleAvailabilityState.alreadyBooked;
-    }
-
+    if (vehicle.availabilityStatus == 'booked') return VehicleAvailabilityState.alreadyBooked;
+    if (vehicle.isAvailable != true) return VehicleAvailabilityState.unknown;
     return VehicleAvailabilityState.available;
   }
 
@@ -125,98 +112,29 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
         );
   }
 
-  Future<void> _selectVehicle(FleetVehicle vehicle) async {
-    var draft = ref.read(bookingDraftProvider);
-    final period = draft.period;
-
-    if (period == null) {
-      await _pickDates(draft);
-      return;
-    }
-
-    if (draft.pickup == null) {
-      final pickedPickup = await context.push<Place>(
-        AppRoutes.placeSearch,
-        extra: const PlaceSearchArgs(target: PlaceSearchTarget.pickup),
-      );
-      if (!mounted || pickedPickup == null) return;
-      ref.read(bookingDraftProvider.notifier).setPickup(pickedPickup);
-      draft = ref.read(bookingDraftProvider);
-    }
-
-    if (draft.destination == null) {
-      final pickedDestination = await context.push<Place>(
-        AppRoutes.placeSearch,
-        extra: PlaceSearchArgs(
-          target: PlaceSearchTarget.destination,
-          nearLatitude: draft.pickup?.latitude,
-          nearLongitude: draft.pickup?.longitude,
-        ),
-      );
-      if (!mounted || pickedDestination == null) return;
-      ref.read(bookingDraftProvider.notifier).setDestination(pickedDestination);
-      draft = ref.read(bookingDraftProvider);
-    }
-
-    if (!draft.isReadyToSearch) {
-      AppFeedback.showInfo(
-        context,
-        'Choose a different drop location before booking.',
-      );
-      return;
-    }
-
-    setState(() => _isSelecting = true);
-
-    try {
-      final quote = await ref
-          .read(fleetRepositoryProvider)
-          .quoteHire(vehicleId: vehicle.id, period: period);
-
-      if (!mounted) return;
-
-      if (!quote.isAvailable) {
-        AppFeedback.showError(
-          context,
-          quote.conflictingDays.isEmpty
-              ? '${vehicle.name} is already booked for these dates. Please choose another vehicle.'
-              : '${vehicle.name} is already booked on ${quote.conflictingDays.join(', ')}. '
-                    'Choose different dates or another vehicle.',
-        );
-        ref.invalidate(vehicleAvailabilityProvider(widget.vehicleId));
-        return;
-      }
-
-      ref
-          .read(bookingDraftProvider.notifier)
-          .selectVehicle(quote.vehicle, quote: quote);
-      context.push(AppRoutes.bookingConfirmation);
-    } on ApiException catch (error) {
-      if (mounted) AppFeedback.showError(context, error);
-    } finally {
-      if (mounted) setState(() => _isSelecting = false);
-    }
+  void _startBooking(FleetVehicle vehicle) {
+    context.push(AppRoutes.vehicleBookingFor(vehicle.id));
   }
 
   @override
   Widget build(BuildContext context) {
     final vehicleState = ref.watch(vehicleDetailProvider(widget.vehicleId));
-    final availabilityState =
-        ref.watch(vehicleAvailabilityProvider(widget.vehicleId));
     final draft = ref.watch(bookingDraftProvider);
+    final period = draft.period;
+    final quoteState = period == null ? null : ref.watch(hireQuoteProvider(HireQuoteRequest(vehicleId: widget.vehicleId, period: period)));
+    final quote = quoteState?.asData?.value;
 
     final vehicle =
         vehicleState.valueOrNull ??
         ref.watch(cachedVehicleProvider(widget.vehicleId));
-    final availability = availabilityState.valueOrNull;
     final hardError = vehicleState.hasError && vehicle == null;
 
     final status = vehicle == null
-        ? VehicleAvailabilityState.available
-        : _resolveAvailabilityState(vehicle, availability, draft.period);
+        ? VehicleAvailabilityState.unknown
+        : _resolveAvailabilityState(vehicle, quote, period);
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: AppPageHeader(
         title: Text(vehicle?.name ?? 'Vehicle Details'),
         actions: [
           IconButton(
@@ -240,12 +158,14 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
               vehicle,
               draft,
               status,
-              isCheckingAvailability: availabilityState.isLoading,
+              quote: quote,
+              quoteError: quoteState?.error,
+              isCheckingAvailability: quoteState?.isLoading == true,
               isStale: vehicleState.hasError,
             ),
       bottomNavigationBar: vehicle == null
           ? null
-          : _buildBottomBar(vehicle, draft, status),
+          : _buildBottomBar(vehicle, draft, status, quote),
     );
   }
 
@@ -253,6 +173,8 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
     FleetVehicle vehicle,
     BookingDraft draft,
     VehicleAvailabilityState status, {
+    HireQuote? quote,
+    Object? quoteError,
     bool isCheckingAvailability = false,
     bool isStale = false,
   }) {
@@ -354,7 +276,7 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
                       icon: Icons.category_rounded,
                       label: vehicle.categoryLabel,
                     ),
-                    InfoPill(
+                    if (vehicle.seatingCapacity > 0) InfoPill(
                       icon: Icons.airline_seat_recline_normal_rounded,
                       label: '${vehicle.seatingCapacity} seats',
                     ),
@@ -379,7 +301,7 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
             icon: Icons.sell_rounded,
             child: Column(
               children: [
-                InfoRow(
+                if (vehicle.pricePerDay != null) InfoRow(
                   label: 'Daily rate',
                   value: Formatters.money(vehicle.pricePerDay, symbol: symbol),
                 ),
@@ -388,41 +310,17 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
                     label: 'Per kilometre',
                     value: Formatters.money(vehicle.pricePerKm, symbol: symbol),
                   ),
-                InfoRow(
+                if (vehicle.securityDeposit case final double deposit) InfoRow(
                   label: 'Security deposit',
-                  value: vehicle.securityDeposit > 0
-                      ? '${Formatters.money(vehicle.securityDeposit, symbol: symbol)} (refundable)'
+                  value: deposit > 0
+                      ? '${Formatters.money(deposit, symbol: symbol)} (refundable)'
                       : 'None',
                 ),
-                if (period != null) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  const Divider(height: 1),
-                  const SizedBox(height: AppSpacing.sm),
-                  InfoRow(
-                    label: period.days == 1
-                        ? 'Hire charge for 1 day'
-                        : 'Hire charge for ${period.days} days',
-                    value: Formatters.money(
-                      vehicle.pricePerDay * period.days,
-                      symbol: symbol,
-                    ),
-                  ),
-                  InfoRow(
-                    label: 'Estimated total',
-                    value: Formatters.money(
-                      vehicle.pricePerDay * period.days +
-                          vehicle.securityDeposit,
-                      symbol: symbol,
-                    ),
-                    emphasised: true,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.xs),
-                    child: Text(
-                      'The operator confirms the exact total on the next screen.',
-                      style: theme.textTheme.labelSmall,
-                    ),
-                  ),
+                if (quoteError != null)
+                  ErrorView(error: quoteError, onRetry: _refresh, compact: true),
+                if (quote != null && quote.isAvailable) ...[
+                  InfoRow(label: 'Hire charge', value: Formatters.money(quote.hireCharge, symbol: quote.currencySymbol)),
+                  InfoRow(label: 'Amount due', value: Formatters.money(quote.amountDue, symbol: quote.currencySymbol), emphasised: true),
                 ],
               ],
             ),
@@ -437,9 +335,9 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
               children: [
                 InfoRow(label: 'Brand', value: vehicle.brand),
                 InfoRow(label: 'Model', value: vehicle.model),
-                InfoRow(label: 'Year', value: '${vehicle.year}'),
+                if (vehicle.year > 0) InfoRow(label: 'Year', value: '${vehicle.year}'),
                 InfoRow(label: 'Category', value: vehicle.categoryLabel),
-                InfoRow(
+                if (vehicle.seatingCapacity > 0) InfoRow(
                   label: 'Seating capacity',
                   value: '${vehicle.seatingCapacity}',
                 ),
@@ -496,12 +394,11 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
     FleetVehicle vehicle,
     BookingDraft draft,
     VehicleAvailabilityState status,
+    HireQuote? quote,
   ) {
     final theme = Theme.of(context);
     final appColors = context.appColors;
     final period = draft.period;
-    final symbol = vehicle.currencySymbol;
-    final isBlocked = status != VehicleAvailabilityState.available;
 
     return Container(
       padding: EdgeInsets.fromLTRB(
@@ -517,17 +414,7 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (period == null)
-            PrimaryButton(
-              label: status == VehicleAvailabilityState.alreadyBooked
-                  ? 'Check Free Dates to Book'
-                  : 'Select Dates to Book',
-              icon: Icons.calendar_month_rounded,
-              onPressed: vehicle.isUnderMaintenance
-                  ? null
-                  : () => _pickDates(draft),
-            )
-          else ...[
+          if (period != null) ...[
             Row(
               children: [
                 Expanded(
@@ -539,17 +426,17 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
                         ' (${period.days == 1 ? '1 day' : '${period.days} days'})',
                         style: theme.textTheme.labelSmall,
                       ),
-                      Text(
-                        Formatters.money(
-                          vehicle.pricePerDay * period.days +
-                              vehicle.securityDeposit,
-                          symbol: symbol,
+                      if (quote?.isAvailable == true)
+                        Text(
+                          Formatters.money(
+                            quote!.amountDue,
+                            symbol: quote.currencySymbol,
+                          ),
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            color: appColors.homeNavy,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          color: appColors.homeNavy,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
                     ],
                   ),
                 ),
@@ -560,21 +447,18 @@ class _VehicleDetailsScreenState extends ConsumerState<VehicleDetailsScreen> {
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
-            PrimaryButton(
-              label: status == VehicleAvailabilityState.alreadyBooked
-                  ? 'Already Booked for Selected Dates'
-                  : status == VehicleAvailabilityState.underMaintenance
-                      ? 'Under Maintenance'
-                      : 'Book This Vehicle',
-              icon: status == VehicleAvailabilityState.alreadyBooked
-                  ? Icons.event_busy_rounded
-                  : Icons.event_available_rounded,
-              isLoading: _isSelecting,
-              onPressed: _isSelecting || isBlocked
-                  ? null
-                  : () => _selectVehicle(vehicle),
-            ),
           ],
+          PrimaryButton(
+            label: vehicle.isUnderMaintenance
+                ? 'Under Maintenance'
+                : 'Book This Vehicle',
+            icon: vehicle.isUnderMaintenance
+                ? Icons.build_rounded
+                : Icons.event_available_rounded,
+            onPressed: vehicle.isUnderMaintenance
+                ? null
+                : () => _startBooking(vehicle),
+          ),
         ],
       ),
     );
@@ -603,7 +487,9 @@ class _AvailabilityStatusBanner extends StatelessWidget {
 
     final String message;
     if (isLoading) {
-      message = 'Checking live booking calendar for this vehicle...';
+      message = 'Checking availability for your dates...';
+    } else if (status == VehicleAvailabilityState.unknown) {
+      message = 'Availability has not been confirmed.';
     } else if (status == VehicleAvailabilityState.underMaintenance) {
       message =
           'This vehicle is currently under maintenance and cannot be booked.';

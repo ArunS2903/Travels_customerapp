@@ -108,21 +108,9 @@ final notificationRepositoryProvider = Provider<NotificationRepository>(
 /// Server capabilities, fetched once and cached for the session. Screens read
 /// this to decide whether to offer scheduled bookings, show the approximate
 /// distance note, and so on.
-final serverCapabilitiesProvider = FutureProvider((ref) async {
-  try {
-    return await ref.watch(supportRepositoryProvider).fetchAppConfig();
-  } on Object {
-    // A missing config endpoint must not stop the app working.
-    return ServerCapabilitiesFallback.value;
-  }
-});
-
-/// Indirection so the fallback can live next to the model while staying
-/// reachable from the provider above.
-class ServerCapabilitiesFallback {
-  const ServerCapabilitiesFallback._();
-  static final value = ServerCapabilities.fallback;
-}
+final serverCapabilitiesProvider = FutureProvider(
+  (ref) => ref.watch(supportRepositoryProvider).fetchAppConfig(),
+);
 
 /// The business contact details. Cached for the session; the support screen
 /// can force a refresh by invalidating it.

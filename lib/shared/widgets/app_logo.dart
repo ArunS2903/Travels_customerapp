@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 
-/// The PP Travels & Cab mark.
+/// The PP Track mark.
 ///
 /// The asset is the real logo rather than a drawn approximation, because the
 /// mark is two interlocking Ps on a gradient ring and nothing built from an
@@ -54,7 +54,7 @@ class AppLogo extends StatelessWidget {
         mark,
         const SizedBox(height: AppSpacing.lg),
         Text(
-          wordmark ?? 'PP Travels & Cab',
+          wordmark ?? 'PP Track',
           style: wordmarkStyle ?? theme.textTheme.headlineSmall,
           textAlign: TextAlign.center,
         ),
@@ -78,7 +78,8 @@ class AppLogoLockup extends StatelessWidget {
         'assets/images/logo.png',
         fit: BoxFit.contain,
         filterQuality: FilterQuality.medium,
-        errorBuilder: (_, __, ___) => AppLogo(size: width * 0.5, showWordmark: true),
+        errorBuilder: (_, __, ___) =>
+            AppLogo(size: width * 0.5, showWordmark: true),
       ),
     );
   }
@@ -132,9 +133,8 @@ class BrandGradientText extends StatelessWidget {
       // srcIn keeps the gradient only where the glyphs are, so the surrounding
       // box stays transparent rather than becoming a coloured rectangle.
       blendMode: BlendMode.srcIn,
-      shaderCallback: (bounds) => AppColors.brandGradientHorizontal.createShader(
-        Rect.fromLTWH(0, 0, bounds.width, bounds.height),
-      ),
+      shaderCallback: (bounds) => AppColors.brandGradientHorizontal
+          .createShader(Rect.fromLTWH(0, 0, bounds.width, bounds.height)),
       child: Text(
         text,
         textAlign: textAlign,

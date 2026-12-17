@@ -158,7 +158,7 @@ class DriverAllocationCard extends StatelessWidget {
 
             const SizedBox(height: AppSpacing.md),
 
-            InfoRow(label: 'Driver name', value: driver.name ?? '--'),
+            if ((driver.name ?? '').isNotEmpty) InfoRow(label: 'Driver name', value: driver.name!),
             InfoRow(
               label: 'Driver mobile number',
               value: driver.hasPhone ? Formatters.phone(driver.phone) : 'Not provided',
@@ -171,7 +171,8 @@ class DriverAllocationCard extends StatelessWidget {
             ),
             if ((driver.driverCode ?? '').isNotEmpty)
               InfoRow(label: 'Driver ID', value: driver.driverCode!),
-            if ((driver.vehicleNumber ?? '').isNotEmpty)
+            if (booking.status.isUpcoming &&
+                (driver.vehicleNumber ?? '').isNotEmpty)
               InfoRow(label: 'Vehicle number', value: driver.vehicleNumber!),
             if (driver.assignedAt != null)
               InfoRow(

@@ -1,7 +1,10 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/booking_status.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../../shared/models/place.dart';
+import '../../authentication/providers/auth_controller.dart';
 import '../../booking_details/models/booking.dart';
 
 class BookingListState {
@@ -9,7 +12,7 @@ class BookingListState {
     this.items = const [],
     this.page = 1,
     this.hasMore = false,
-    this.total = 0,
+    this.total,
     this.isLoading = false,
     this.isLoadingMore = false,
     this.error,
@@ -18,7 +21,7 @@ class BookingListState {
   final List<BookingSummary> items;
   final int page;
   final bool hasMore;
-  final int total;
+  final int? total;
   final bool isLoading;
   final bool isLoadingMore;
   final Object? error;
@@ -34,16 +37,15 @@ class BookingListState {
     bool? isLoadingMore,
     Object? error,
     bool clearError = false,
-  }) =>
-      BookingListState(
-        items: items ?? this.items,
-        page: page ?? this.page,
-        hasMore: hasMore ?? this.hasMore,
-        total: total ?? this.total,
-        isLoading: isLoading ?? this.isLoading,
-        isLoadingMore: isLoadingMore ?? this.isLoadingMore,
-        error: clearError ? null : (error ?? this.error),
-      );
+  }) => BookingListState(
+    items: items ?? this.items,
+    page: page ?? this.page,
+    hasMore: hasMore ?? this.hasMore,
+    total: total ?? this.total,
+    isLoading: isLoading ?? this.isLoading,
+    isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+    error: clearError ? null : (error ?? this.error),
+  );
 }
 
 /// One tab of My Bookings, with incremental loading.
@@ -51,7 +53,8 @@ class BookingListState {
 /// `family` over the tab so each tab keeps its own scroll position and page
 /// count - switching tabs should not reset the list you were half way through.
 class BookingListController extends StateNotifier<BookingListState> {
-  BookingListController(this._ref, this._tab) : super(const BookingListState()) {
+  BookingListController(this._ref, this._tab)
+    : super(const BookingListState()) {
     refresh();
   }
 
@@ -64,11 +67,9 @@ class BookingListController extends StateNotifier<BookingListState> {
     state = state.copyWith(isLoading: true, clearError: true);
 
     try {
-      final result = await _ref.read(bookingRepositoryProvider).fetchBookings(
-            tab: _tab,
-            page: 1,
-            limit: _pageSize,
-          );
+      final result = await _ref
+          .read(bookingRepositoryProvider)
+          .fetchBookings(tab: _tab, page: 1, limit: _pageSize);
 
       state = BookingListState(
         items: result.items,
@@ -87,11 +88,9 @@ class BookingListController extends StateNotifier<BookingListState> {
     state = state.copyWith(isLoadingMore: true);
 
     try {
-      final result = await _ref.read(bookingRepositoryProvider).fetchBookings(
-            tab: _tab,
-            page: state.page + 1,
-            limit: _pageSize,
-          );
+      final result = await _ref
+          .read(bookingRepositoryProvider)
+          .fetchBookings(tab: _tab, page: state.page + 1, limit: _pageSize);
 
       state = state.copyWith(
         items: [...state.items, ...result.items],
@@ -108,6 +107,49 @@ class BookingListController extends StateNotifier<BookingListState> {
 }
 
 final bookingListProvider =
-    StateNotifierProvider.family<BookingListController, BookingListState, BookingTab>(
-  (ref, tab) => BookingListController(ref, tab),
-);
+    StateNotifierProvider.family<
+      BookingListController,
+      BookingListState,
+      BookingTab
+    >((ref, tab) => BookingListController(ref, tab));
+
+final recentBookedDestinationsProvider =
+    FutureProvider.autoDispose<List<Place>>((ref) async {
+      final customerId = ref.watch(
+        currentCustomerProvider.select((customer) => customer?.id),
+      );
+      if (customerId == null) return [];
+
+      final cancelToken = CancelToken();
+      ref.onDispose(cancelToken.cancel);
+      final repository = ref.watch(bookingRepositoryProvider);
+      final page = await repository.fetchBookings(
+        limit: 8,
+        cancelToken: cancelToken,
+      );
+      final seenAddresses = <String>{};
+      final bookings =
+          page.items.where((booking) => booking.createdAt != null).toList()
+            ..sort((a, b) => b.createdAt!.compareTo(a.createdAt!));
+      final recent = bookings.where((booking) {
+        final address = booking.destinationAddress.trim().toLowerCase();
+        return booking.status != BookingStatus.cancelled &&
+            address.isNotEmpty &&
+            seenAddresses.add(address);
+      });
+      final destinations = await Future.wait(
+        recent.take(5).map((booking) async {
+          final detail = await repository.fetchBooking(
+            booking.id,
+            cancelToken: cancelToken,
+          );
+          return detail.booking.destination;
+        }),
+      );
+      return destinations
+          .where(
+            (place) =>
+                place.hasValidCoordinates && place.address.trim().isNotEmpty,
+          )
+          .toList();
+    });

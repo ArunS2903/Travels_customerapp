@@ -1,22 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 
-/// The main call-to-action, painted in the brand gradient.
-///
-/// Owns its own busy state so no screen reinvents "disable the button, swap the
-/// label for a spinner, keep the height from jumping". The height is fixed
-/// across both states, which is what stops the layout shifting on tap.
-///
-/// The gradient lives here rather than in `AppTheme` because `ThemeData` has
-/// nowhere to put one: `ElevatedButton.styleFrom` takes flat colours. So the
-/// button is an [Ink] gradient with a transparent [ElevatedButton] over it,
-/// which keeps the ripple, the focus ring and the disabled state that
-/// Material gives for free - a hand-rolled [GestureDetector] would lose all
-/// three. When disabled the gradient is dropped entirely and the theme's flat
-/// disabled colour shows through, because a greyed gradient still reads as an
-/// available button.
+/// The main action, with a stable size and a non-interactive loading state.
 class PrimaryButton extends StatelessWidget {
   const PrimaryButton({
     super.key,
@@ -45,12 +31,16 @@ class PrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isEnabled = onPressed != null && !isLoading;
+    final colors = Theme.of(context).colorScheme;
 
     final content = isLoading
-        ? const SizedBox(
+        ? SizedBox(
             height: 22,
             width: 22,
-            child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
+            child: CircularProgressIndicator(
+              strokeWidth: 2.4,
+              color: colors.onPrimary,
+            ),
           )
         : Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -67,43 +57,15 @@ class PrimaryButton extends StatelessWidget {
             ],
           );
 
-    // A loading button keeps the gradient: it is still the live action, just
-    // busy, and draining the colour would read as "this has been disabled".
-    final showsGradient = isEnabled || isLoading;
-
     final button = ElevatedButton(
       onPressed: isEnabled ? onPressed : null,
-      style: showsGradient
-          ? ElevatedButton.styleFrom(
-              // Transparent so the Ink gradient underneath is what is seen;
-              // the shadow goes with it, because a gradient surface with a
-              // Material elevation shadow reads as two overlapping shapes.
-              backgroundColor: Colors.transparent,
-              foregroundColor: Colors.white,
-              disabledBackgroundColor: Colors.transparent,
-              disabledForegroundColor: Colors.white70,
-              shadowColor: Colors.transparent,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            )
+      style: isLoading
+          ? ElevatedButton.styleFrom(disabledBackgroundColor: colors.primary)
           : null,
       child: content,
     );
 
-    final shape = BorderRadius.circular(14);
-
-    final decorated = showsGradient
-        ? Ink(
-            decoration: BoxDecoration(
-              gradient: AppColors.ctaGradient,
-              borderRadius: shape,
-            ),
-            child: button,
-          )
-        : button;
-
-    return expand ? SizedBox(width: double.infinity, child: decorated) : decorated;
+    return expand ? SizedBox(width: double.infinity, child: button) : button;
   }
 }
 

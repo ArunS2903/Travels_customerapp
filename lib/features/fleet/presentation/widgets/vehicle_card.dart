@@ -11,6 +11,7 @@ import '../../models/fleet_vehicle.dart';
 /// Explicit availability status displayed on vehicle cards and details.
 enum VehicleAvailabilityState {
   available('Available', Icons.check_circle_rounded),
+  unknown('Availability unavailable', Icons.help_outline_rounded),
   alreadyBooked('Already Booked', Icons.event_busy_rounded),
   underMaintenance('Under Maintenance', Icons.build_rounded);
 
@@ -25,6 +26,7 @@ enum VehicleAvailabilityState {
         return AppColors.success;
       case alreadyBooked:
         return AppColors.danger;
+      case unknown:
       case underMaintenance:
         return AppColors.warning;
     }
@@ -36,6 +38,7 @@ enum VehicleAvailabilityState {
         return AppColors.successSoft;
       case alreadyBooked:
         return AppColors.dangerSoft;
+      case unknown:
       case underMaintenance:
         return AppColors.warningSoft;
     }
@@ -48,17 +51,13 @@ class VehicleCard extends StatelessWidget {
   const VehicleCard({
     super.key,
     required this.vehicle,
-    required this.days,
     required this.onTap,
-    this.availabilityState = VehicleAvailabilityState.available,
+    this.availabilityState = VehicleAvailabilityState.unknown,
     this.onBook,
     this.isSelected = false,
   });
 
   final FleetVehicle vehicle;
-
-  /// Billable days for the chosen period, or 0 when no period is chosen yet.
-  final int days;
 
   final VoidCallback onTap;
   final VehicleAvailabilityState availabilityState;
@@ -70,8 +69,6 @@ class VehicleCard extends StatelessWidget {
     final theme = Theme.of(context);
     final appColors = context.appColors;
     final symbol = vehicle.currencySymbol;
-    final hasPeriod = days > 0;
-    final displayPrice = hasPeriod ? vehicle.pricePerDay * days : vehicle.pricePerDay;
 
     return Card(
       margin: EdgeInsets.zero,
@@ -152,20 +149,18 @@ class VehicleCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
-                      Column(
+                      if (vehicle.pricePerDay != null) Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text(
-                            Formatters.money(displayPrice, symbol: symbol),
+                            Formatters.money(vehicle.pricePerDay, symbol: symbol),
                             style: theme.textTheme.titleMedium?.copyWith(
                               color: appColors.homeNavy,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
                           Text(
-                            hasPeriod
-                                ? (days == 1 ? 'for 1 day' : 'for $days days')
-                                : 'per day',
+                            'per day',
                             style: theme.textTheme.labelSmall,
                           ),
                         ],
@@ -178,29 +173,31 @@ class VehicleCard extends StatelessWidget {
                     spacing: AppSpacing.sm,
                     runSpacing: AppSpacing.sm,
                     children: [
-                      InfoPill(icon: Icons.category_rounded, label: vehicle.categoryLabel),
-                      InfoPill(
+                      if (vehicle.category.isNotEmpty) InfoPill(icon: Icons.category_rounded, label: vehicle.categoryLabel),
+                      if (vehicle.seatingCapacity > 0) InfoPill(
                         icon: Icons.airline_seat_recline_normal_rounded,
                         label: '${vehicle.seatingCapacity} seats',
                       ),
-                      InfoPill(
+                      if (vehicle.fuelType.isNotEmpty) InfoPill(
                         icon: Icons.local_gas_station_rounded,
                         label: vehicle.fuelLabel,
                       ),
-                      InfoPill(icon: Icons.settings_rounded, label: vehicle.transmissionLabel),
+                      if (vehicle.transmission.isNotEmpty) InfoPill(icon: Icons.settings_rounded, label: vehicle.transmissionLabel),
                     ],
                   ),
                   const SizedBox(height: AppSpacing.md),
 
                   Row(
                     children: [
-                      Expanded(
-                        child: Text(
-                          '${Formatters.money(vehicle.pricePerDay, symbol: symbol)}/day'
-                          '${vehicle.securityDeposit > 0 ? '  |  ${Formatters.money(vehicle.securityDeposit, symbol: symbol)} deposit' : ''}',
-                          style: theme.textTheme.labelSmall,
-                        ),
-                      ),
+                      if ((vehicle.securityDeposit ?? 0) > 0)
+                        Expanded(
+                          child: Text(
+                            '${Formatters.money(vehicle.securityDeposit, symbol: symbol)} deposit',
+                            style: theme.textTheme.labelSmall,
+                          ),
+                        )
+                      else
+                        const Spacer(),
                       if (onBook != null)
                         TextButton(onPressed: onBook, child: const Text('Book'))
                       else

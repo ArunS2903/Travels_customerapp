@@ -24,6 +24,11 @@ class AppRoutes {
   static const String vehicleDetails = '/vehicles/:vehicleId';
   static String vehicleDetailsFor(String vehicleId) => '/vehicles/$vehicleId';
 
+  /// Trip details step for a chosen vehicle (locations, dates, time, notes).
+  static const String vehicleBooking = '/vehicles/:vehicleId/book';
+  static String vehicleBookingFor(String vehicleId) =>
+      '/vehicles/$vehicleId/book';
+
   static const String bookingConfirmation = '/booking-confirmation';
 
   static const String bookings = '/bookings';

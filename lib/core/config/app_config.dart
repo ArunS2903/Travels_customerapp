@@ -8,7 +8,7 @@
 /// Example:
 /// ```
 /// flutter run \
-///   --dart-define=API_BASE_URL=http://10.0.2.2:5000/api/v1 \
+///   --dart-define=API_BASE_URL=http://192.168.0.88:5000/api/v1 \
 ///   --dart-define=GOOGLE_MAPS_API_KEY=AIza... \
 ///   --dart-define=FIREBASE_PROJECT_ID=my-project \
 ///   --dart-define=FIREBASE_API_KEY=... \
@@ -25,7 +25,7 @@ class AppConfig {
   /// available the app prefers it - they can be changed without a release -
   /// and this constant is what renders before they have loaded, which is the
   /// splash screen and the first frame of the sign-in screen.
-  static const String appName = 'PP Travels & Cab';
+  static const String appName = 'PP Track';
 
   /// The short form, for places where the full name will not fit: the app bar
   /// on a narrow handset, a notification title, the task switcher.
@@ -36,11 +36,21 @@ class AppConfig {
 
   /// Base URL of the Node.js API, including the `/api/v1` prefix.
   ///
-  /// `10.0.2.2` is the Android emulator's alias for the host machine's
-  /// `localhost`; a physical device needs your machine's LAN address instead.
+  /// The default points at the development server on the LAN
+  /// (`192.168.0.88:5000`), reachable from a physical device or an emulator on
+  /// the same network as that machine.
+  ///
+  /// The `/api/v1` suffix is required rather than decorative: every path in
+  /// `ApiEndpoints` is relative (`/auth/login`) and the server mounts its
+  /// routes under `API_PREFIX=/api/v1`, so a base URL without the prefix turns
+  /// every request into a 404.
+  ///
+  /// Override per build with
+  /// `--dart-define=API_BASE_URL=http://<host>:<port>/api/v1`. On the Android
+  /// emulator, `10.0.2.2` is the alias for the host machine's own `localhost`.
   static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:5000/api/v1',
+    defaultValue: 'http://192.168.0.88:5000/api/v1',
   );
 
   /// Origin used for the Socket.IO connection. Defaults to [apiBaseUrl] with
@@ -54,9 +64,12 @@ class AppConfig {
   /// Cached in a static rather than recomputed, because it is read once per
   /// image in a scrolling gallery.
   static final String apiOrigin = () {
-    if (socketUrlOverride.isNotEmpty) return _stripTrailingSlash(socketUrlOverride);
+    if (socketUrlOverride.isNotEmpty)
+      return _stripTrailingSlash(socketUrlOverride);
     final index = apiBaseUrl.indexOf('/api/');
-    return _stripTrailingSlash(index == -1 ? apiBaseUrl : apiBaseUrl.substring(0, index));
+    return _stripTrailingSlash(
+      index == -1 ? apiBaseUrl : apiBaseUrl.substring(0, index),
+    );
   }();
 
   static String _stripTrailingSlash(String value) =>
@@ -85,7 +98,8 @@ class AppConfig {
       final parsed = Uri.tryParse(value);
       if (parsed == null) return value;
 
-      final isLoopback = parsed.host == 'localhost' ||
+      final isLoopback =
+          parsed.host == 'localhost' ||
           parsed.host == '127.0.0.1' ||
           parsed.host == '0.0.0.0' ||
           // The emulator alias for the host machine, which is only meaningful
@@ -94,7 +108,9 @@ class AppConfig {
 
       if (!isLoopback) return value;
 
-      final path = parsed.hasQuery ? '${parsed.path}?${parsed.query}' : parsed.path;
+      final path = parsed.hasQuery
+          ? '${parsed.path}?${parsed.query}'
+          : parsed.path;
       return '$apiOrigin$path';
     }
 
@@ -186,10 +202,6 @@ class AppConfig {
   /// size; see `AppNetworkImage`.
   static const int imageCacheBytes = 160 * 1024 * 1024;
   static const int imageCacheCount = 200;
-
-  /// Fallback map centre, used only before the first location fix arrives.
-  static const double defaultLatitude = 11.0168;
-  static const double defaultLongitude = 76.9558;
 
   /// Human-readable list of integrations that are not configured in this build.
   /// Surfaced on the profile screen so a tester knows why something is missing

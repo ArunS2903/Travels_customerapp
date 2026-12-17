@@ -6,10 +6,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_theme.dart';
 
 /// Shared Help & Quick Guide modal bottom sheet used from the bottom bar.
-void showHelpGuideSheet(
-  BuildContext context, {
-  VoidCallback? onOpenSafety,
-}) {
+void showHelpGuideSheet(BuildContext context) {
   showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -70,35 +67,20 @@ void showHelpGuideSheet(
                 icon: Icons.verified_rounded,
                 title: '3. Confirm & track live',
                 subtitle:
-                    'Confirm with Online Payment or Cash on Pay and track your trip.',
+                    'Review the quote and follow your booking in My Bookings.',
               ),
               const SizedBox(height: AppSpacing.lg),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(Icons.headset_mic_rounded, color: appColors.homeBlue),
-                title: const Text('FAQs & Contact Support'),
-                subtitle: const Text('Call, WhatsApp, email, or read FAQs'),
+                title: const Text('Contact support'),
+                subtitle: const Text('View operator contact details'),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
                   context.push(AppRoutes.support);
                 },
               ),
-              if (onOpenSafety != null)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    Icons.verified_user_rounded,
-                    color: appColors.homeSafetyAccent,
-                  ),
-                  title: const Text('Safety & Travel Guidelines'),
-                  subtitle: const Text('Verified drivers and trip tracking'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    onOpenSafety();
-                  },
-                ),
             ],
           ),
         ),

@@ -13,8 +13,8 @@ void main() {
   group('AppConfig.apiOrigin', () {
     test('is the API base with the /api prefix stripped', () {
       // The default base in a build with no --dart-define.
-      expect(AppConfig.apiBaseUrl, 'http://10.0.2.2:5000/api/v1');
-      expect(AppConfig.apiOrigin, 'http://10.0.2.2:5000');
+      expect(AppConfig.apiBaseUrl, 'http://192.168.0.88:5000/api/v1');
+      expect(AppConfig.apiOrigin, 'http://192.168.0.88:5000');
     });
 
     test('is what the socket connects to', () {
@@ -27,14 +27,14 @@ void main() {
       // The shape the backend now stores for a locally served photo.
       expect(
         AppConfig.resolveMediaUrl('/uploads/vehicles/ab12.jpg'),
-        'http://10.0.2.2:5000/uploads/vehicles/ab12.jpg',
+        '${AppConfig.apiOrigin}/uploads/vehicles/ab12.jpg',
       );
     });
 
     test('resolves a path with no leading slash too', () {
       expect(
         AppConfig.resolveMediaUrl('uploads/vehicles/ab12.jpg'),
-        'http://10.0.2.2:5000/uploads/vehicles/ab12.jpg',
+        '${AppConfig.apiOrigin}/uploads/vehicles/ab12.jpg',
       );
     });
 
@@ -44,7 +44,7 @@ void main() {
       // went nowhere and hung until it timed out.
       expect(
         AppConfig.resolveMediaUrl('http://localhost:5000/uploads/vehicles/ab12.jpg'),
-        'http://10.0.2.2:5000/uploads/vehicles/ab12.jpg',
+        '${AppConfig.apiOrigin}/uploads/vehicles/ab12.jpg',
       );
     });
 
@@ -52,7 +52,7 @@ void main() {
       for (final host in ['127.0.0.1', '0.0.0.0', '10.0.2.2']) {
         expect(
           AppConfig.resolveMediaUrl('http://$host:5000/uploads/x.jpg'),
-          'http://10.0.2.2:5000/uploads/x.jpg',
+          '${AppConfig.apiOrigin}/uploads/x.jpg',
           reason: '$host must be rehosted onto the configured API origin',
         );
       }
@@ -61,7 +61,7 @@ void main() {
     test('keeps the query string when rehosting', () {
       expect(
         AppConfig.resolveMediaUrl('http://localhost:5000/uploads/x.jpg?v=2'),
-        'http://10.0.2.2:5000/uploads/x.jpg?v=2',
+        '${AppConfig.apiOrigin}/uploads/x.jpg?v=2',
       );
     });
 

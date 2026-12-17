@@ -8,6 +8,7 @@ import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../shared/widgets/app_page_header.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/section_card.dart';
 import '../../../shared/widgets/state_views.dart';
@@ -85,13 +86,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
     if (customer == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Profile')),
+        appBar: AppPageHeader(title: const Text('Profile')),
         body: const LoadingView(),
       );
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Profile')),
+      appBar: AppPageHeader(title: const Text('Profile')),
       body: RefreshIndicator(
         onRefresh: () => ref.read(authControllerProvider.notifier).refreshProfile(),
         child: ListView(

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/network/api_exception.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../shared/widgets/app_page_header.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/section_card.dart';
 import '../../../shared/widgets/state_views.dart';
@@ -12,8 +12,7 @@ import '../../authentication/providers/auth_controller.dart';
 
 /// Notification preferences.
 ///
-/// Each toggle is applied optimistically and reverted if the call fails, so a
-/// switch never sits in a state the server disagrees with.
+/// Switches reflect the customer's saved preferences returned by the API.
 ///
 /// Transactional updates about a live booking are not switchable: a customer
 /// who turned those off would be left waiting at the kerb with no idea their
@@ -39,25 +38,13 @@ class _NotificationSettingsScreenState
   }) async {
     final controller = ref.read(authControllerProvider.notifier);
     final customer = ref.read(currentCustomerProvider);
-    if (customer == null) return;
-
-    final previous = customer.notificationPrefs;
-
-    // Optimistic update.
+    if (customer == null || _pendingKey != null) return;
     setState(() => _pendingKey = key);
-    await controller.updateCustomer(
-      customer.copyWith(
-        notificationPrefs: previous.copyWith(
-          push: push,
-          email: email,
-          sms: sms,
-          promotions: promotions,
-        ),
-      ),
-    );
 
     try {
-      final saved = await ref.read(customerRepositoryProvider).updateNotificationPreferences(
+      final saved = await ref
+          .read(customerRepositoryProvider)
+          .updateNotificationPreferences(
             push: push,
             email: email,
             sms: sms,
@@ -66,14 +53,11 @@ class _NotificationSettingsScreenState
 
       final current = ref.read(currentCustomerProvider);
       if (current != null) {
-        await controller.updateCustomer(current.copyWith(notificationPrefs: saved));
+        await controller.updateCustomer(
+          current.copyWith(notificationPrefs: saved),
+        );
       }
-    } on ApiException catch (error) {
-      // Put the switch back where it was.
-      final current = ref.read(currentCustomerProvider);
-      if (current != null) {
-        await controller.updateCustomer(current.copyWith(notificationPrefs: previous));
-      }
+    } on Object catch (error) {
       if (mounted) AppFeedback.showError(context, error);
     } finally {
       if (mounted) setState(() => _pendingKey = null);
@@ -88,15 +72,27 @@ class _NotificationSettingsScreenState
 
     if (customer == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Notifications')),
+        appBar: AppPageHeader(title: const Text('Notifications')),
         body: const LoadingView(),
       );
     }
 
     final prefs = customer.notificationPrefs;
+    if (prefs.isEmpty) {
+      return Scaffold(
+        appBar: AppPageHeader(title: const Text('Notification preferences')),
+        body: EmptyView(
+          title: 'Notification preferences unavailable',
+          message:
+              'The profile response did not include any notification preferences.',
+          actionLabel: 'Try again',
+          onAction: ref.read(authControllerProvider.notifier).refreshProfile,
+        ),
+      );
+    }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Notification preferences')),
+      appBar: AppPageHeader(title: const Text('Notification preferences')),
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.pageGutter),
         children: [
@@ -106,58 +102,63 @@ class _NotificationSettingsScreenState
               child: AppBanner(
                 icon: Icons.notifications_off_outlined,
                 accent: AppColors.warning,
-                message: pushService.unavailableReason ??
+                message:
+                    pushService.unavailableReason ??
                     'Push notifications are unavailable on this device. You can still see '
                         'everything in the in-app notifications list.',
               ),
             ),
 
-          SectionCard(
-            title: 'How we reach you',
-            icon: Icons.campaign_outlined,
-            child: Column(
-              children: [
-                _PreferenceSwitch(
-                  label: 'Push notifications',
-                  subtitle: 'Driver assignment, arrival and trip updates',
-                  value: prefs.push,
-                  isBusy: _pendingKey == 'push',
-                  // A disabled switch would be a lie if the toggle still works
-                  // server-side, so keep it live and explain above instead.
-                  onChanged: (value) => _update(key: 'push', push: value),
-                ),
-                const Divider(height: 1),
-                _PreferenceSwitch(
-                  label: 'SMS',
-                  subtitle: 'Text messages for important booking updates',
-                  value: prefs.sms,
-                  isBusy: _pendingKey == 'sms',
-                  onChanged: (value) => _update(key: 'sms', sms: value),
-                ),
-                const Divider(height: 1),
-                _PreferenceSwitch(
-                  label: 'Email',
-                  subtitle: 'Trip receipts and account notices',
-                  value: prefs.email,
-                  isBusy: _pendingKey == 'email',
-                  onChanged: (value) => _update(key: 'email', email: value),
-                ),
-              ],
+          if (prefs.push != null || prefs.sms != null || prefs.email != null)
+            SectionCard(
+              title: 'How we reach you',
+              icon: Icons.campaign_outlined,
+              child: Column(
+                children: [
+                  if (prefs.push case final bool value)
+                    _PreferenceSwitch(
+                      label: 'Push notifications',
+                      subtitle: 'Driver assignment, arrival and trip updates',
+                      value: value,
+                      isBusy: _pendingKey == 'push',
+                      // A disabled switch would be a lie if the toggle still works
+                      // server-side, so keep it live and explain above instead.
+                      onChanged: (value) => _update(key: 'push', push: value),
+                    ),
+                  if (prefs.sms case final bool value)
+                    _PreferenceSwitch(
+                      label: 'SMS',
+                      subtitle: 'Text messages for important booking updates',
+                      value: value,
+                      isBusy: _pendingKey == 'sms',
+                      onChanged: (value) => _update(key: 'sms', sms: value),
+                    ),
+                  if (prefs.email case final bool value)
+                    _PreferenceSwitch(
+                      label: 'Email',
+                      subtitle: 'Trip receipts and account notices',
+                      value: value,
+                      isBusy: _pendingKey == 'email',
+                      onChanged: (value) => _update(key: 'email', email: value),
+                    ),
+                ],
+              ),
             ),
-          ),
           const SizedBox(height: AppSpacing.lg),
 
-          SectionCard(
-            title: 'Offers',
-            icon: Icons.local_offer_outlined,
-            child: _PreferenceSwitch(
-              label: 'Promotions and offers',
-              subtitle: 'Discounts and news from the operator. Off by default.',
-              value: prefs.promotions,
-              isBusy: _pendingKey == 'promotions',
-              onChanged: (value) => _update(key: 'promotions', promotions: value),
+          if (prefs.promotions case final bool value)
+            SectionCard(
+              title: 'Offers',
+              icon: Icons.local_offer_outlined,
+              child: _PreferenceSwitch(
+                label: 'Promotions and offers',
+                subtitle: 'Discounts and news from the operator.',
+                value: value,
+                isBusy: _pendingKey == 'promotions',
+                onChanged: (value) =>
+                    _update(key: 'promotions', promotions: value),
+              ),
             ),
-          ),
           const SizedBox(height: AppSpacing.lg),
 
           Text(

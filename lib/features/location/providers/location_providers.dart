@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../shared/models/place.dart';
 import '../data/location_service.dart';
 import '../data/places_service.dart';
+import '../data/service_area.dart';
 
 final locationServiceProvider = Provider<LocationService>((ref) => const LocationService());
 
@@ -78,7 +79,12 @@ class PlaceSearchController extends StateNotifier<PlaceSearchState> {
 
   static const _debounceDuration = Duration(milliseconds: 350);
 
-  void search(String query, {double? nearLatitude, double? nearLongitude}) {
+  void search(
+    String query, {
+    double? nearLatitude,
+    double? nearLongitude,
+    bool restrictToRamanathapuram = false,
+  }) {
     state = state.copyWith(query: query, clearError: true);
 
     _debounce?.cancel();
@@ -100,6 +106,7 @@ class PlaceSearchController extends StateNotifier<PlaceSearchState> {
               query,
               latitude: nearLatitude,
               longitude: nearLongitude,
+              restrictToRamanathapuram: restrictToRamanathapuram,
               cancelToken: cancelToken,
             );
 
@@ -107,7 +114,19 @@ class PlaceSearchController extends StateNotifier<PlaceSearchState> {
         if (cancelToken.isCancelled || !mounted) return;
         if (state.query != query) return;
 
-        state = state.copyWith(suggestions: suggestions, isSearching: false);
+        final filtered = restrictToRamanathapuram
+            ? suggestions
+                .where(
+                  (suggestion) =>
+                      suggestion.resolved == null ||
+                      ServiceArea.isWithinRamanathapuramDistrict(
+                        suggestion.resolved,
+                      ),
+                )
+                .toList()
+            : suggestions;
+
+        state = state.copyWith(suggestions: filtered, isSearching: false);
       } on Object catch (error) {
         if (!mounted || cancelToken.isCancelled) return;
         state = state.copyWith(isSearching: false, error: error);
