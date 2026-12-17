@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -8,6 +9,10 @@ import '../../models/booking.dart';
 
 /// The booking's route, drawn from the polyline the backend stored at booking
 /// time.
+///
+/// Uses OpenStreetMap tiles (matching the customer web picker) so the route
+/// preview renders reliably without requiring a billed native Google Maps SDK
+/// key.
 ///
 /// Using the stored polyline rather than re-requesting directions means the map
 /// shows the route the fare was actually based on, costs no API quota, and
@@ -25,20 +30,17 @@ class BookingRouteMap extends StatefulWidget {
 }
 
 class _BookingRouteMapState extends State<BookingRouteMap> {
-  GoogleMapController? _controller;
-
-  /// Set once the platform view reports itself ready. Fitting bounds before
-  /// that throws on Android, which is what the old fixed delay was guessing at.
-  bool _isMapReady = false;
-
   late final List<LatLng> _routePoints;
   late final bool _isStraightLine;
+  late final LatLngBounds? _bounds;
 
   LatLng get _pickup =>
       LatLng(widget.booking.pickup.latitude, widget.booking.pickup.longitude);
 
-  LatLng get _destination =>
-      LatLng(widget.booking.destination.latitude, widget.booking.destination.longitude);
+  LatLng get _destination => LatLng(
+    widget.booking.destination.latitude,
+    widget.booking.destination.longitude,
+  );
 
   @override
   void initState() {
@@ -47,26 +49,13 @@ class _BookingRouteMapState extends State<BookingRouteMap> {
     final decoded = PolylineDecoder.decode(widget.booking.routePolyline);
     _isStraightLine = decoded.length < 2;
     _routePoints = _isStraightLine ? [_pickup, _destination] : decoded;
-  }
-
-  @override
-  void dispose() {
-    _controller?.dispose();
-    super.dispose();
-  }
-
-  Future<void> _fitRoute() async {
-    if (!_isMapReady) return;
-
-    final bounds = PolylineDecoder.boundsFor(_routePoints);
-    if (bounds == null) return;
-
-    await _controller?.animateCamera(CameraUpdate.newLatLngBounds(bounds, 46));
+    _bounds = PolylineDecoder.boundsFor(_routePoints);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final bounds = _bounds;
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.md),
@@ -74,65 +63,62 @@ class _BookingRouteMapState extends State<BookingRouteMap> {
         height: widget.height,
         child: Stack(
           children: [
-            GoogleMap(
-              initialCameraPosition: CameraPosition(target: _pickup, zoom: 13),
-              onMapCreated: (controller) {
-                _controller = controller;
-                _isMapReady = true;
-                _fitRoute();
-              },
-              markers: {
-                Marker(
-                  markerId: const MarkerId('pickup'),
-                  position: _pickup,
-                  icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
-                  infoWindow: InfoWindow(
-                    title: 'Pickup',
-                    snippet: widget.booking.pickup.shortAddress,
-                  ),
+            FlutterMap(
+              options: MapOptions(
+                initialCenter: _pickup,
+                initialZoom: 13,
+                initialCameraFit: bounds != null
+                    ? CameraFit.bounds(
+                        bounds: bounds,
+                        padding: const EdgeInsets.all(46),
+                      )
+                    : null,
+                interactionOptions: const InteractionOptions(
+                  flags: InteractiveFlag.none,
                 ),
-                Marker(
-                  markerId: const MarkerId('destination'),
-                  position: _destination,
-                  icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
-                  infoWindow: InfoWindow(
-                    title: 'Destination',
-                    snippet: widget.booking.destination.shortAddress,
-                  ),
+              ),
+              children: [
+                TileLayer(
+                  urlTemplate:
+                      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.yourtaxi.customer_app',
                 ),
-              },
-              polylines: {
-                Polyline(
-                  polylineId: const PolylineId('route'),
-                  points: _routePoints,
-                  color: AppColors.route,
-                  width: 4,
-                  // A dashed line signals "not the real road route".
-                  patterns: _isStraightLine
-                      ? [PatternItem.dash(14), PatternItem.gap(8)]
-                      : const [],
+                PolylineLayer(
+                  polylines: [
+                    Polyline(
+                      points: _routePoints,
+                      color: AppColors.route,
+                      strokeWidth: 4,
+                      // A dashed line signals "not the real road route".
+                      pattern: _isStraightLine
+                          ? StrokePattern.dashed(segments: const [14, 8])
+                          : const StrokePattern.solid(),
+                    ),
+                  ],
                 ),
-              },
-              zoomControlsEnabled: false,
-              mapToolbarEnabled: false,
-              myLocationButtonEnabled: false,
-              compassEnabled: false,
-              scrollGesturesEnabled: false,
-              zoomGesturesEnabled: false,
-              rotateGesturesEnabled: false,
-              tiltGesturesEnabled: false,
-              myLocationEnabled: false,
-              /// Off for the same reason as on the home preview: lite mode is
-              /// Android-only and a failed snapshot renders as a featureless
-              /// grey panel, which is indistinguishable from a missing API key.
-              liteModeEnabled: false,
+                MarkerLayer(
+                  markers: [
+                    _EndpointMarker.build(
+                      point: _pickup,
+                      color: AppColors.pickupPin,
+                    ),
+                    _EndpointMarker.build(
+                      point: _destination,
+                      color: AppColors.destinationPin,
+                    ),
+                  ],
+                ),
+              ],
             ),
             if (_isStraightLine)
               Positioned(
                 left: AppSpacing.sm,
                 bottom: AppSpacing.sm,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: theme.colorScheme.surface.withValues(alpha: 0.92),
                     borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -143,6 +129,47 @@ class _BookingRouteMapState extends State<BookingRouteMap> {
                   ),
                 ),
               ),
+            Positioned(
+              right: AppSpacing.sm,
+              bottom: AppSpacing.sm,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.xs,
+                  vertical: 2,
+                ),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surface.withValues(alpha: 0.85),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+                child: Text(
+                  '\u00a9 OSM',
+                  style: theme.textTheme.labelSmall,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EndpointMarker {
+  static Marker build({required LatLng point, required Color color}) {
+    return Marker(
+      point: point,
+      width: 22,
+      height: 22,
+      child: Container(
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white, width: 2.5),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.25),
+              blurRadius: 4,
+            ),
           ],
         ),
       ),

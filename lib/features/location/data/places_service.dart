@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/config/app_config.dart';
 import '../../../shared/models/place.dart';
 import 'location_service.dart';
+import 'service_area.dart';
 
 /// A search suggestion, before its coordinates have been resolved.
 class PlaceSuggestion {
@@ -63,27 +64,42 @@ class PlacesService {
     String query, {
     double? latitude,
     double? longitude,
+    bool restrictToRamanathapuram = false,
     CancelToken? cancelToken,
   }) async {
     final trimmed = query.trim();
     if (trimmed.length < 3) return const [];
 
     if (isUsingFallback) {
-      return _autocompleteWithDeviceGeocoder(trimmed);
+      return _autocompleteWithDeviceGeocoder(
+        trimmed,
+        restrictToRamanathapuram: restrictToRamanathapuram,
+      );
     }
 
     try {
-      final response = await _dio.get<dynamic>(
-        'https://maps.googleapis.com/maps/api/place/autocomplete/json',
-        queryParameters: {
-          'input': trimmed,
-          'key': AppConfig.googleMapsApiKey,
-          'sessiontoken': _sessionToken,
+      final queryParameters = <String, dynamic>{
+        'input': trimmed,
+        'key': AppConfig.googleMapsApiKey,
+        'sessiontoken': _sessionToken,
+        if (restrictToRamanathapuram) ...{
+          'location':
+              '${ServiceArea.ramanathapuramCenter.latitude},'
+              '${ServiceArea.ramanathapuramCenter.longitude}',
+          'radius': 95000,
+          'strictbounds': true,
+          'components': 'country:in',
+        } else if (latitude != null && longitude != null) ...{
           // Bias toward where the customer is, so "station" means the nearby
           // one rather than one on another continent.
-          if (latitude != null && longitude != null) 'location': '$latitude,$longitude',
-          if (latitude != null && longitude != null) 'radius': 50000,
+          'location': '$latitude,$longitude',
+          'radius': 50000,
         },
+      };
+
+      final response = await _dio.get<dynamic>(
+        'https://maps.googleapis.com/maps/api/place/autocomplete/json',
+        queryParameters: queryParameters,
         cancelToken: cancelToken,
       );
 
@@ -94,7 +110,10 @@ class PlacesService {
       if (status != 'OK' && status != 'ZERO_RESULTS') {
         // REQUEST_DENIED usually means the key lacks the Places API, which is
         // a configuration problem the fallback can paper over.
-        return _autocompleteWithDeviceGeocoder(trimmed);
+        return _autocompleteWithDeviceGeocoder(
+          trimmed,
+          restrictToRamanathapuram: restrictToRamanathapuram,
+        );
       }
 
       final predictions = data['predictions'];
@@ -112,16 +131,30 @@ class PlacesService {
       }).toList();
     } on DioException catch (error) {
       if (CancelToken.isCancel(error)) return const [];
-      return _autocompleteWithDeviceGeocoder(trimmed);
+      return _autocompleteWithDeviceGeocoder(
+        trimmed,
+        restrictToRamanathapuram: restrictToRamanathapuram,
+      );
     } on Object {
       return const [];
     }
   }
 
-  Future<List<PlaceSuggestion>> _autocompleteWithDeviceGeocoder(String query) async {
-    final places = await _locationService.searchByAddress(query);
+  Future<List<PlaceSuggestion>> _autocompleteWithDeviceGeocoder(
+    String query, {
+    bool restrictToRamanathapuram = false,
+  }) async {
+    final places = await _locationService.searchByAddress(
+      query,
+      restrictToRamanathapuram: restrictToRamanathapuram,
+    );
 
     return places
+        .where(
+          (place) =>
+              !restrictToRamanathapuram ||
+              ServiceArea.isWithinRamanathapuramDistrict(place),
+        )
         .map((place) => PlaceSuggestion(
               title: place.shortAddress,
               subtitle: place.addressDetail,

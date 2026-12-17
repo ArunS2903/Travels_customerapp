@@ -54,19 +54,10 @@ class _HomePromoSliderState extends State<HomePromoSlider> {
     _PromoSlide(
       scene: _PromoScene.outstation,
       title: 'Outstation trips',
-      body: 'Hill stations, temples and weekend getaways, at a fixed daily rate.',
+      body:
+          'Hill stations, temples and weekend getaways, at a fixed daily rate.',
       gradient: LinearGradient(
         colors: [AppColors.brand800, AppColors.brand500],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-    ),
-    _PromoSlide(
-      scene: _PromoScene.airport,
-      title: 'Airport transfers',
-      body: 'Booked ahead and tracked, so nobody waits at the kerb.',
-      gradient: LinearGradient(
-        colors: [AppColors.brand900, AppColors.brand600],
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       ),
@@ -350,11 +341,7 @@ class _PromoScenePainter extends CustomPainter {
       [0.44, 0.17, 0.060],
       [0.78, 0.33, 0.070],
     ]) {
-      canvas.drawCircle(
-        Offset(w * c[0], h * c[1]),
-        h * c[2],
-        _wash(0.16),
-      );
+      canvas.drawCircle(Offset(w * c[0], h * c[1]), h * c[2], _wash(0.16));
     }
 
     // Terminal and runway.
@@ -440,7 +427,12 @@ class _PromoScenePainter extends CustomPainter {
       ..moveTo(cx, cy - r)
       ..lineTo(cx + r * 0.80, cy - r * 0.62)
       ..quadraticBezierTo(cx + r * 0.80, cy + r * 0.34, cx, cy + r)
-      ..quadraticBezierTo(cx - r * 0.80, cy + r * 0.34, cx - r * 0.80, cy - r * 0.62)
+      ..quadraticBezierTo(
+        cx - r * 0.80,
+        cy + r * 0.34,
+        cx - r * 0.80,
+        cy - r * 0.62,
+      )
       ..close();
     canvas.drawPath(shield, _wash(0.92));
 

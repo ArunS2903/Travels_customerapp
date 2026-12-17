@@ -4,6 +4,7 @@ import '../../../core/constants/booking_status.dart';
 import '../../../shared/models/place.dart';
 import '../../booking_details/data/booking_repository.dart';
 import '../../fleet/models/fleet_vehicle.dart';
+import '../../location/data/service_area.dart';
 
 /// The booking being composed: the dates, where the car is going, which car,
 /// and how it is being paid for.
@@ -157,12 +158,16 @@ class BookingDraftController extends StateNotifier<BookingDraft> {
 
   void clearDestination() => state = state.copyWith(clearDestination: true);
 
-  void swapPickupAndDestination() {
+  bool swapPickupAndDestination() {
     final pickup = state.pickup;
     final destination = state.destination;
-    if (pickup == null || destination == null) return;
+    if (pickup == null || destination == null) return false;
+    if (!ServiceArea.isWithinRamanathapuramDistrict(destination)) {
+      return false;
+    }
 
     state = state.copyWith(pickup: destination, destination: pickup);
+    return true;
   }
 
   /// Sets the hire period.

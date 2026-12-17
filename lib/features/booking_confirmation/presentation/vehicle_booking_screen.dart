@@ -21,6 +21,7 @@ import '../../authentication/providers/auth_controller.dart';
 import '../../fleet/models/fleet_vehicle.dart';
 import '../../fleet/providers/fleet_providers.dart';
 import '../../fleet/providers/vehicle_cache.dart';
+import '../../location/data/service_area.dart';
 import '../../location/presentation/place_search_screen.dart';
 import '../../location/providers/location_providers.dart';
 import '../providers/booking_draft_controller.dart';
@@ -71,7 +72,8 @@ class _VehicleBookingScreenState extends ConsumerState<VehicleBookingScreen> {
     try {
       final place = await ref.read(currentPlaceProvider.future);
       if (!mounted) return;
-      if (ref.read(bookingDraftProvider).pickup == null) {
+      if (ref.read(bookingDraftProvider).pickup == null &&
+          ServiceArea.isWithinRamanathapuramDistrict(place)) {
         ref.read(bookingDraftProvider.notifier).setPickup(place);
       }
     } on Object {
@@ -85,6 +87,10 @@ class _VehicleBookingScreenState extends ConsumerState<VehicleBookingScreen> {
     try {
       final place = await ref.read(currentPlaceProvider.future);
       if (!mounted) return;
+      if (!ServiceArea.isWithinRamanathapuramDistrict(place)) {
+        AppFeedback.showError(context, ServiceArea.outsideDistrictMessage);
+        return;
+      }
       ref.read(bookingDraftProvider.notifier).setPickup(place);
       AppFeedback.showSuccess(
         context,
@@ -184,6 +190,10 @@ class _VehicleBookingScreenState extends ConsumerState<VehicleBookingScreen> {
     final draft = ref.read(bookingDraftProvider);
     if (draft.pickup == null || !draft.pickup!.hasValidCoordinates) {
       AppFeedback.showInfo(context, 'Select a pickup location to continue.');
+      return;
+    }
+    if (!ServiceArea.isWithinRamanathapuramDistrict(draft.pickup)) {
+      AppFeedback.showError(context, ServiceArea.outsideDistrictMessage);
       return;
     }
     if (draft.destination == null || !draft.destination!.hasValidCoordinates) {
@@ -450,9 +460,17 @@ class _VehicleBookingScreenState extends ConsumerState<VehicleBookingScreen> {
                   children: [
                     if (draft.hasRoute)
                       IconButton(
-                        onPressed: () => ref
-                            .read(bookingDraftProvider.notifier)
-                            .swapPickupAndDestination(),
+                        onPressed: () {
+                          final swapped = ref
+                              .read(bookingDraftProvider.notifier)
+                              .swapPickupAndDestination();
+                          if (!swapped) {
+                            AppFeedback.showError(
+                              context,
+                              ServiceArea.outsideDistrictMessage,
+                            );
+                          }
+                        },
                         tooltip: 'Swap pickup and drop-off',
                         visualDensity: VisualDensity.compact,
                         padding: EdgeInsets.zero,

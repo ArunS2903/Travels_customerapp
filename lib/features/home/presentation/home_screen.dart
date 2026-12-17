@@ -21,6 +21,7 @@ import '../../booking_confirmation/providers/booking_draft_controller.dart';
 import '../../booking_details/models/booking.dart';
 import '../../fleet/providers/fleet_providers.dart';
 import '../../location/data/location_service.dart';
+import '../../location/data/service_area.dart';
 import '../../location/presentation/place_search_screen.dart';
 import '../../location/providers/location_providers.dart';
 import '../../notifications/providers/notification_providers.dart';
@@ -72,6 +73,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final place = await ref.read(currentPlaceProvider.future);
       if (!mounted) return;
       if (ref.read(bookingDraftProvider).pickup != null) return;
+      if (!ServiceArea.isWithinRamanathapuramDistrict(place)) return;
       ref.read(bookingDraftProvider.notifier).setPickup(place);
     } on Object {
       // Handled by the location banner below; nothing to do here.
@@ -83,6 +85,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     try {
       final place = await ref.read(currentPlaceProvider.future);
       if (!mounted) return;
+      if (!ServiceArea.isWithinRamanathapuramDistrict(place)) {
+        AppFeedback.showError(context, ServiceArea.outsideDistrictMessage);
+        return;
+      }
       ref.read(bookingDraftProvider.notifier).setPickup(place);
       AppFeedback.showSuccess(
         context,
@@ -150,6 +156,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       }
     }
 
+    if (draft.pickup != null &&
+        !ServiceArea.isWithinRamanathapuramDistrict(draft.pickup)) {
+      AppFeedback.showError(context, ServiceArea.outsideDistrictMessage);
+      return;
+    }
+
     if (draft.hasRoute && !draft.isReadyToSearch) {
       AppFeedback.showInfo(
         context,
@@ -197,7 +209,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final place = await ref.read(currentPlaceProvider.future);
       if (!mounted) return;
       final draft = ref.read(bookingDraftProvider);
-      if (draft.pickup == null) {
+      if (draft.pickup == null &&
+          ServiceArea.isWithinRamanathapuramDistrict(place)) {
         ref.read(bookingDraftProvider.notifier).setPickup(place);
       }
     } on Object {
@@ -476,9 +489,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           onTapLocateMe: _locateMe,
                           onTapDestination: _chooseDestination,
                           onSwap: draft.hasRoute
-                              ? () => ref
-                                    .read(bookingDraftProvider.notifier)
-                                    .swapPickupAndDestination()
+                              ? () {
+                                  final swapped = ref
+                                      .read(bookingDraftProvider.notifier)
+                                      .swapPickupAndDestination();
+                                  if (!swapped) {
+                                    AppFeedback.showError(
+                                      context,
+                                      ServiceArea.outsideDistrictMessage,
+                                    );
+                                  }
+                                }
                               : null,
                           onFindVehicles: _findVehicles,
                         ),

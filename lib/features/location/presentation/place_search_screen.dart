@@ -13,6 +13,7 @@ import '../../authentication/models/customer.dart';
 import '../../authentication/providers/auth_controller.dart';
 import '../../booking_confirmation/providers/booking_draft_controller.dart';
 import '../data/places_service.dart';
+import '../data/service_area.dart';
 import '../providers/location_providers.dart';
 import 'map_picker_screen.dart';
 
@@ -24,6 +25,7 @@ class PlaceSearchArgs {
     this.target = PlaceSearchTarget.destination,
     this.nearLatitude,
     this.nearLongitude,
+    this.restrictToRamanathapuram,
   });
 
   final PlaceSearchTarget target;
@@ -31,12 +33,29 @@ class PlaceSearchArgs {
   /// Biases results toward the customer, so "airport" means the nearest one.
   final double? nearLatitude;
   final double? nearLongitude;
+  final bool? restrictToRamanathapuram;
+
+  bool get isRestrictedToRamanathapuram =>
+      restrictToRamanathapuram ?? (target == PlaceSearchTarget.pickup);
 
   String get title =>
       target == PlaceSearchTarget.pickup ? 'Set pickup' : 'Where to?';
 }
 
-void returnPlaceSelection(BuildContext context, WidgetRef ref, Place place, PlaceSearchTarget target) {
+void returnPlaceSelection(
+  BuildContext context,
+  WidgetRef ref,
+  Place place,
+  PlaceSearchTarget target, {
+  bool restrictToRamanathapuram = false,
+}) {
+  final shouldRestrict =
+      restrictToRamanathapuram || target == PlaceSearchTarget.pickup;
+  if (shouldRestrict && !ServiceArea.isWithinRamanathapuramDistrict(place)) {
+    AppFeedback.showError(context, ServiceArea.outsideDistrictMessage);
+    return;
+  }
+
   if (context.canPop()) {
     context.pop(place);
     return;
@@ -83,15 +102,25 @@ class _PlaceSearchScreenState extends ConsumerState<PlaceSearchScreen> {
     super.dispose();
   }
 
+  bool get _restrictToRamanathapuram => widget.args.isRestrictedToRamanathapuram;
+
   void _onQueryChanged(String query) {
     ref.read(placeSearchProvider.notifier).search(
           query,
           nearLatitude: widget.args.nearLatitude,
           nearLongitude: widget.args.nearLongitude,
+          restrictToRamanathapuram: _restrictToRamanathapuram,
         );
   }
 
   Future<void> _selectSuggestion(PlaceSuggestion suggestion) async {
+    if (_restrictToRamanathapuram &&
+        suggestion.resolved != null &&
+        !ServiceArea.isWithinRamanathapuramDistrict(suggestion.resolved)) {
+      AppFeedback.showError(context, ServiceArea.outsideDistrictMessage);
+      return;
+    }
+
     final place = await ref.read(placeSearchProvider.notifier).resolve(suggestion);
 
     if (!mounted) return;
@@ -105,20 +134,41 @@ class _PlaceSearchScreenState extends ConsumerState<PlaceSearchScreen> {
       return;
     }
 
+    if (_restrictToRamanathapuram &&
+        !ServiceArea.isWithinRamanathapuramDistrict(place)) {
+      AppFeedback.showError(context, ServiceArea.outsideDistrictMessage);
+      return;
+    }
+
     _returnPlace(place);
   }
 
   void _returnPlace(Place place) {
-    returnPlaceSelection(context, ref, place, widget.args.target);
+    returnPlaceSelection(
+      context,
+      ref,
+      place,
+      widget.args.target,
+      restrictToRamanathapuram: _restrictToRamanathapuram,
+    );
   }
 
   Future<void> _openMapPicker() async {
+    final nearLat = widget.args.nearLatitude;
+    final nearLng = widget.args.nearLongitude;
+    final canUseNearCoords =
+        nearLat != null &&
+        nearLng != null &&
+        (!_restrictToRamanathapuram ||
+            ServiceArea.isWithinRamanathapuramCoordinates(nearLat, nearLng));
+
     final result = await context.push<Place>(
       AppRoutes.mapPicker,
       extra: MapPickerArgs(
         target: widget.args.target,
-        initialLatitude: widget.args.nearLatitude,
-        initialLongitude: widget.args.nearLongitude,
+        initialLatitude: canUseNearCoords ? nearLat : null,
+        initialLongitude: canUseNearCoords ? nearLng : null,
+        restrictToRamanathapuram: _restrictToRamanathapuram,
       ),
     );
 
@@ -151,7 +201,9 @@ class _PlaceSearchScreenState extends ConsumerState<PlaceSearchScreen> {
               textInputAction: TextInputAction.search,
               onChanged: _onQueryChanged,
               decoration: InputDecoration(
-                hintText: 'Search for a place or address',
+                hintText: _restrictToRamanathapuram
+                    ? 'Search a location in Ramanathapuram District'
+                    : 'Search for a place or address',
                 prefixIcon: const Icon(Icons.search_rounded, size: 20),
                 suffixIcon: searchState.isSearching
                     ? const Padding(
@@ -176,6 +228,20 @@ class _PlaceSearchScreenState extends ConsumerState<PlaceSearchScreen> {
               ),
             ),
           ),
+
+          if (_restrictToRamanathapuram)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.pageGutter,
+                0,
+                AppSpacing.pageGutter,
+                AppSpacing.sm,
+              ),
+              child: AppBanner(
+                icon: Icons.location_on_outlined,
+                message: 'Pickup is available only within Ramanathapuram District.',
+              ),
+            ),
 
           // Honest about the degraded search path rather than letting the
           // customer conclude the search is just bad.
@@ -232,11 +298,25 @@ class _PlaceSearchScreenState extends ConsumerState<PlaceSearchScreen> {
       );
     }
 
-    if (state.isEmpty) {
+    final suggestions = _restrictToRamanathapuram
+        ? state.suggestions
+            .where(
+              (suggestion) =>
+                  suggestion.resolved == null ||
+                  ServiceArea.isWithinRamanathapuramDistrict(
+                    suggestion.resolved,
+                  ),
+            )
+            .toList()
+        : state.suggestions;
+
+    if (suggestions.isEmpty && state.hasQuery && !state.isSearching) {
       return EmptyView(
         icon: Icons.search_off_rounded,
         title: 'No matches',
-        message: 'Try a different spelling, add the city name, or drop a pin on the map.',
+        message: _restrictToRamanathapuram
+            ? 'No matching places found in Ramanathapuram District. Try a different spelling, or drop a pin on the map.'
+            : 'Try a different spelling, add the city name, or drop a pin on the map.',
         actionLabel: 'Open map',
         onAction: _openMapPicker,
       );
@@ -244,10 +324,10 @@ class _PlaceSearchScreenState extends ConsumerState<PlaceSearchScreen> {
 
     return ListView.separated(
       padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
-      itemCount: state.suggestions.length,
+      itemCount: suggestions.length,
       separatorBuilder: (_, __) => const Divider(height: 1),
       itemBuilder: (context, index) {
-        final suggestion = state.suggestions[index];
+        final suggestion = suggestions[index];
         return ListTile(
           onTap: state.isResolving ? null : () => _selectSuggestion(suggestion),
           leading: const Icon(Icons.place_outlined, size: 20),
@@ -262,19 +342,33 @@ class _PlaceSearchScreenState extends ConsumerState<PlaceSearchScreen> {
 
   Widget _buildShortcuts(List<SavedAddress> savedAddresses, List<Place> recents) {
     final theme = Theme.of(context);
+    final allowedSaved = _restrictToRamanathapuram
+        ? savedAddresses
+            .where(
+              (address) => ServiceArea.isWithinRamanathapuramDistrict(
+                address.toPlace(),
+              ),
+            )
+            .toList()
+        : savedAddresses;
+    final allowedRecents = _restrictToRamanathapuram
+        ? recents.where(ServiceArea.isWithinRamanathapuramDistrict).toList()
+        : recents;
 
-    if (savedAddresses.isEmpty && recents.isEmpty) {
+    if (allowedSaved.isEmpty && allowedRecents.isEmpty) {
       return EmptyView(
         icon: Icons.history_rounded,
         title: 'Start typing',
-        message: 'Search for an address, or drop a pin on the map.',
+        message: _restrictToRamanathapuram
+            ? 'Search for an address in Ramanathapuram District, or drop a pin on the map.'
+            : 'Search for an address, or drop a pin on the map.',
       );
     }
 
     return ListView(
       padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
       children: [
-        if (savedAddresses.isNotEmpty) ...[
+        if (allowedSaved.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.pageGutter,
@@ -284,7 +378,7 @@ class _PlaceSearchScreenState extends ConsumerState<PlaceSearchScreen> {
             ),
             child: Text('Saved places', style: theme.textTheme.labelMedium),
           ),
-          ...savedAddresses.map((address) {
+          ...allowedSaved.map((address) {
             final place = address.toPlace();
             return ListTile(
               onTap: () => _returnPlace(place),
@@ -305,7 +399,7 @@ class _PlaceSearchScreenState extends ConsumerState<PlaceSearchScreen> {
             );
           }),
         ],
-        if (recents.isNotEmpty) ...[
+        if (allowedRecents.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.pageGutter,
@@ -313,9 +407,14 @@ class _PlaceSearchScreenState extends ConsumerState<PlaceSearchScreen> {
               AppSpacing.pageGutter,
               AppSpacing.sm,
             ),
-            child: Text('Recent destinations', style: theme.textTheme.labelMedium),
+            child: Text(
+              _restrictToRamanathapuram
+                  ? 'Recent locations'
+                  : 'Recent destinations',
+              style: theme.textTheme.labelMedium,
+            ),
           ),
-          ...recents.map(
+          ...allowedRecents.map(
             (place) => ListTile(
               onTap: () => _returnPlace(place),
               leading: const Icon(Icons.history_rounded, size: 20),

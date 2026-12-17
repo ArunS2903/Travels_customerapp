@@ -369,8 +369,8 @@ void main() {
       final bounds = PolylineDecoder.boundsFor(points);
 
       expect(bounds, isNotNull);
-      expect(bounds!.southwest.latitude, lessThan(38.5));
-      expect(bounds.northeast.latitude, greaterThan(43.252));
+      expect(bounds!.southWest.latitude, lessThan(38.5));
+      expect(bounds.northEast.latitude, greaterThan(43.252));
     });
 
     test('has no bounds for no points', () {

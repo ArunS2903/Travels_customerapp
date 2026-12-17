@@ -605,7 +605,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           ),
           const SizedBox(height: AppSpacing.xl),
           PrimaryButton(
-            label: 'Email me a code',
+            label: 'Send me a code',
             icon: Icons.mark_email_unread_outlined,
             isLoading: _isRequestingOtp,
             onPressed: isBusy ? null : _requestLoginCode,

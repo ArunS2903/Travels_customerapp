@@ -15,12 +15,12 @@ subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
-// Some Flutter plugins (currently geocoding_android) declare compileSdk 33,
-// but their AndroidX dependencies require API 34+. Keep library plugin modules
-// on the same compile SDK as the app so AAR metadata checks can pass.
+// Keep library plugin modules on the app's compile SDK. permission_handler
+// references Android 17 APIs (for example CINNAMON_BUN and
+// ACCESS_LOCAL_NETWORK), so compiling plugin modules against API 36 is too low.
 subprojects {
     afterEvaluate {
-        extensions.findByType<com.android.build.gradle.LibraryExtension>()?.compileSdk = 36
+        extensions.findByType<com.android.build.gradle.LibraryExtension>()?.compileSdk = 37
     }
 }
 
