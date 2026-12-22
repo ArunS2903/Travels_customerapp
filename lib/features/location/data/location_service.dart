@@ -1,7 +1,9 @@
+import 'package:dio/dio.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../../shared/models/place.dart';
+import 'service_area.dart';
 
 /// Why we cannot provide a location. Each value maps to a different thing the
 /// customer can actually do about it, which is the point of distinguishing them
@@ -49,7 +51,9 @@ class LocationException implements Exception {
 /// screen falls back to letting the customer search or drop a pin, and never
 /// dead-ends on a spinner.
 class LocationService {
-  const LocationService();
+  const LocationService({Dio? dio}) : _dio = dio;
+
+  final Dio? _dio;
 
   static const Duration _fixTimeout = Duration(seconds: 12);
 
@@ -149,7 +153,8 @@ class LocationService {
     );
   }
 
-  /// Coordinates to a human address, using the on-device geocoder.
+  /// Coordinates to a human address, using the on-device geocoder and falling
+  /// back to OpenStreetMap Nominatim (matching customer-web) when unavailable.
   ///
   /// Returns null rather than throwing: an address is a nicety, and the caller
   /// always has the coordinates it actually needs.
@@ -159,37 +164,151 @@ class LocationService {
   }) async {
     try {
       final placemarks = await placemarkFromCoordinates(latitude, longitude);
-      if (placemarks.isEmpty) return null;
-      return formatPlacemark(placemarks.first);
+      if (placemarks.isNotEmpty) {
+        return formatPlacemark(placemarks.first);
+      }
+    } on Object {
+      // Fall through to Nominatim when the device geocoder is unavailable.
+    }
+
+    return _reverseGeocodeNominatim(latitude: latitude, longitude: longitude);
+  }
+
+  Dio _createNominatimDio() =>
+      _dio ??
+      Dio(
+        BaseOptions(
+          connectTimeout: const Duration(seconds: 8),
+          receiveTimeout: const Duration(seconds: 8),
+          headers: const {
+            'Accept': 'application/json',
+            'User-Agent': 'PPTrack/1.0 (com.yourtaxi.customer_app)',
+          },
+        ),
+      );
+
+  Future<String?> _reverseGeocodeNominatim({
+    required double latitude,
+    required double longitude,
+  }) async {
+    try {
+      final dio = _createNominatimDio();
+      final response = await dio.get<dynamic>(
+        'https://nominatim.openstreetmap.org/reverse',
+        queryParameters: {
+          'format': 'jsonv2',
+          'lat': latitude.toString(),
+          'lon': longitude.toString(),
+          'zoom': '18',
+        },
+      );
+      final data = response.data;
+      if (data is Map && data['display_name'] is String) {
+        final name = (data['display_name'] as String).trim();
+        if (name.isNotEmpty) return name;
+      }
+      return null;
     } on Object {
       return null;
     }
   }
 
   /// Address text to coordinates, for the fallback search path.
-  Future<List<Place>> searchByAddress(String query) async {
-    if (query.trim().length < 3) return const [];
+  Future<List<Place>> searchByAddress(
+    String query, {
+    bool restrictToRamanathapuram = false,
+  }) async {
+    final trimmed = query.trim();
+    if (trimmed.length < 3) return const [];
 
+    final lookupQuery = restrictToRamanathapuram &&
+            !trimmed.toLowerCase().contains('ramanathapuram')
+        ? '$trimmed, Ramanathapuram, Tamil Nadu'
+        : trimmed;
+
+    final results = <Place>[];
     try {
-      final locations = await locationFromAddress(query);
+      final locations = await locationFromAddress(lookupQuery);
 
       // The device geocoder returns coordinates but no tidy address, so label
       // each hit by reverse-geocoding it back.
-      final results = <Place>[];
       for (final location in locations.take(5)) {
+        if (restrictToRamanathapuram &&
+            !ServiceArea.isWithinRamanathapuramCoordinates(
+              location.latitude,
+              location.longitude,
+            )) {
+          continue;
+        }
         final address = await reverseGeocode(
           latitude: location.latitude,
           longitude: location.longitude,
         );
-        results.add(
-          Place(
-            address: address ?? query.trim(),
-            latitude: location.latitude,
-            longitude: location.longitude,
-          ),
+        final place = Place(
+          address: address ?? trimmed,
+          latitude: location.latitude,
+          longitude: location.longitude,
         );
+        if (!restrictToRamanathapuram ||
+            ServiceArea.isWithinRamanathapuramDistrict(place)) {
+          results.add(place);
+        }
       }
-      return results;
+    } on Object {
+      // Fall through to Nominatim when the device geocoder is unavailable.
+    }
+
+    if (results.isNotEmpty) return results;
+
+    return _searchNominatim(
+      trimmed,
+      restrictToRamanathapuram: restrictToRamanathapuram,
+    );
+  }
+
+  Future<List<Place>> _searchNominatim(
+    String query, {
+    bool restrictToRamanathapuram = false,
+  }) async {
+    try {
+      final dio = _createNominatimDio();
+      final response = await dio.get<dynamic>(
+        'https://nominatim.openstreetmap.org/search',
+        queryParameters: {
+          'format': 'jsonv2',
+          'addressdetails': '1',
+          'limit': '8',
+          'q': query,
+          'countrycodes': 'in',
+          if (restrictToRamanathapuram) ...{
+            'viewbox':
+                '${ServiceArea.westBound},${ServiceArea.northBound},'
+                '${ServiceArea.eastBound},${ServiceArea.southBound}',
+            'bounded': '1',
+          },
+        },
+      );
+      final data = response.data;
+      if (data is! List) return const [];
+
+      final places = <Place>[];
+      for (final item in data.whereType<Map>()) {
+        final lat = double.tryParse(item['lat']?.toString() ?? '');
+        final lon = double.tryParse(item['lon']?.toString() ?? '');
+        final address = (item['display_name'] ?? '').toString().trim();
+        if (lat == null || lon == null || address.isEmpty) continue;
+
+        final place = Place(
+          address: address,
+          latitude: lat,
+          longitude: lon,
+        );
+        if (!restrictToRamanathapuram ||
+            ServiceArea.isWithinRamanathapuramDistrict(place)) {
+          places.add(place);
+        }
+      }
+      return places;
     } on Object {
       return const [];
     }

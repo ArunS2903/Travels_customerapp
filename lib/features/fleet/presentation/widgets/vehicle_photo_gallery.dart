@@ -226,7 +226,7 @@ class _VehiclePhotoViewerState extends State<VehiclePhotoViewer> {
           widget.photoUrls.length > 1
               ? '${widget.title ?? 'Photo'}  ${_page + 1}/${widget.photoUrls.length}'
               : (widget.title ?? 'Photo'),
-          style: const TextStyle(color: Colors.white, fontSize: 16),
+          style: const TextStyle(color: Colors.white, fontSize: 14.5),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),

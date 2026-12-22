@@ -8,6 +8,7 @@ import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../shared/models/place.dart';
+import '../../../shared/widgets/app_page_header.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/state_views.dart';
@@ -30,7 +31,7 @@ class SavedAddressesScreen extends ConsumerStatefulWidget {
 class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
   bool _isBusy = false;
 
-  Future<void> _addAddress({String? presetLabel}) async {
+  Future<void> _addAddress() async {
     final place = await context.push<Place>(
       AppRoutes.placeSearch,
       extra: const PlaceSearchArgs(target: PlaceSearchTarget.destination),
@@ -38,16 +39,14 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
 
     if (!mounted || place == null) return;
 
-    final label = presetLabel ?? await _askForLabel(place);
+    final label = await _askForLabel(place);
     if (label == null || !mounted) return;
 
     await _save(label: label, place: place);
   }
 
-  /// Asks what to call this address. Pre-filled with Home/Office chips because
-  /// those are what most people save.
   Future<String?> _askForLabel(Place place) async {
-    final controller = TextEditingController();
+    var label = '';
 
     return showModalBottomSheet<String>(
       context: context,
@@ -75,26 +74,15 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
                 overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: AppSpacing.lg),
-              Wrap(
-                spacing: AppSpacing.sm,
-                children: [
-                  for (final preset in ['Home', 'Office', 'Gym', 'Airport'])
-                    ActionChip(
-                      label: Text(preset),
-                      onPressed: () => Navigator.of(sheetContext).pop(preset),
-                    ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.lg),
               TextField(
-                controller: controller,
                 autofocus: true,
                 textCapitalization: TextCapitalization.words,
                 maxLength: 40,
                 decoration: const InputDecoration(
-                  labelText: 'Or type a name',
+                  labelText: 'Address name',
                   counterText: '',
                 ),
+                onChanged: (value) => label = value.trim(),
                 onSubmitted: (value) {
                   if (value.trim().isNotEmpty) {
                     Navigator.of(sheetContext).pop(value.trim());
@@ -105,9 +93,7 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
               PrimaryButton(
                 label: 'Save address',
                 onPressed: () {
-                  final value = controller.text.trim();
-                  if (value.isEmpty) return;
-                  Navigator.of(sheetContext).pop(value);
+                  if (label.isNotEmpty) Navigator.of(sheetContext).pop(label);
                 },
               ),
             ],
@@ -168,7 +154,7 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
     final addresses = customer?.savedAddresses ?? const <SavedAddress>[];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Saved addresses')),
+      appBar: AppPageHeader(title: const Text('Saved addresses')),
       body: Stack(
         children: [
           if (addresses.isEmpty)
@@ -190,20 +176,10 @@ class _SavedAddressesScreenState extends ConsumerState<SavedAddressesScreen> {
                     AppSpacing.pageGutter,
                     AppSpacing.pageGutter + MediaQuery.paddingOf(context).bottom,
                   ),
-                  child: Column(
-                    children: [
-                      PrimaryButton(
-                        label: 'Add your home',
-                        icon: Icons.home_outlined,
-                        onPressed: _isBusy ? null : () => _addAddress(presetLabel: 'Home'),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      SecondaryButton(
-                        label: 'Add your office',
-                        icon: Icons.work_outline_rounded,
-                        onPressed: _isBusy ? null : () => _addAddress(presetLabel: 'Office'),
-                      ),
-                    ],
+                  child: PrimaryButton(
+                    label: 'Add address',
+                    icon: Icons.add_location_alt_outlined,
+                    onPressed: _isBusy ? null : _addAddress,
                   ),
                 ),
               ],

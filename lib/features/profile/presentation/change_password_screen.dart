@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/validators.dart';
+import '../../../shared/widgets/app_page_header.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/primary_button.dart';
@@ -74,7 +74,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
         context,
         'Password updated. Other devices have been signed out.',
       );
-      context.pop();
+      Navigator.of(context).maybePop();
     } on ApiException catch (error) {
       if (!mounted) return;
 
@@ -106,7 +106,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
     final hasPassword = ref.watch(currentCustomerProvider)?.hasPassword ?? true;
 
     return Scaffold(
-      appBar: AppBar(title: Text(hasPassword ? 'Change password' : 'Set a password')),
+      appBar: AppPageHeader(title: Text(hasPassword ? 'Change password' : 'Set a password')),
       body: Form(
         key: _formKey,
         child: ListView(

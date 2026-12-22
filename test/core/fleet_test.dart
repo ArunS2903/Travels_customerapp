@@ -417,16 +417,23 @@ void main() {
       expect(controller.state.isReadyToConfirm, isFalse);
     });
 
-    test('is ready to confirm once the quote says it is free', () {
+    test('requires an available quote with a supported payment method', () {
       controller.setPeriod(
         startAt: DateTime(2026, 11, 12, 9),
         endAt: DateTime(2026, 11, 13, 9),
       );
       controller.setPickup(pickup);
       controller.setDestination(drop);
-      controller.selectVehicle(_vehicle(), quote: _quote());
+      controller.selectVehicle(_vehicle(), quote: _quote(methods: []));
+      expect(controller.state.isReadyToConfirm, isFalse);
+      expect(controller.state.paymentMethod, isNull);
 
+      controller.refreshQuote(_quote(methods: ['Bitcoin']));
+      expect(controller.state.isReadyToConfirm, isFalse);
+
+      controller.refreshQuote(_quote(methods: ['GPay']));
       expect(controller.state.isReadyToConfirm, isTrue);
+      expect(controller.state.paymentMethod, PaymentMethod.gpay);
     });
 
     test(
@@ -458,7 +465,7 @@ void main() {
       expect(controller.state.idempotencyKey, isNot(first));
     });
 
-    test('a reset keeps the pickup and nothing else', () {
+    test('a reset retains pickup and drop-off locations while clearing vehicle and dates', () {
       controller.setPeriod(
         startAt: DateTime(2026, 11, 12, 9),
         endAt: DateTime(2026, 11, 13, 9),
@@ -469,10 +476,12 @@ void main() {
 
       controller.reset();
 
-      expect(controller.state.pickup, isNotNull);
-      expect(controller.state.destination, isNull);
+      expect(controller.state.pickup, pickup);
+      expect(controller.state.destination, drop);
       expect(controller.state.startAt, isNull);
       expect(controller.state.vehicle, isNull);
+      expect(controller.state.quote, isNull);
+      expect(controller.state.idempotencyKey, isNull);
     });
   });
 
@@ -699,8 +708,8 @@ void main() {
       expect(PaymentMethod.fromApi('GPay'), PaymentMethod.gpay);
     });
 
-    test('falls back to cash on an unknown method', () {
-      expect(PaymentMethod.fromApi('Bitcoin'), PaymentMethod.cash);
+    test('distinguishes unknown methods from cash', () {
+      expect(PaymentMethod.fromApi('Bitcoin'), PaymentMethod.unknown);
     });
   });
 
@@ -729,7 +738,7 @@ FleetVehicle _vehicle({String id = 'v1'}) => FleetVehicle(
   pricePerDay: 2000,
 );
 
-HireQuote _quote({bool isAvailable = true}) => HireQuote(
+HireQuote _quote({bool isAvailable = true, List<String> methods = const ['Cash']}) => HireQuote(
   vehicle: _vehicle(),
   startAt: DateTime(2026, 11, 12, 9),
   endAt: DateTime(2026, 11, 13, 9),
@@ -741,4 +750,5 @@ HireQuote _quote({bool isAvailable = true}) => HireQuote(
   currency: 'INR',
   currencySymbol: '₹',
   isAvailable: isAvailable,
+  paymentMethods: methods,
 );

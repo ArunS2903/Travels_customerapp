@@ -10,6 +10,7 @@ import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../shared/widgets/app_page_header.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/otp_input.dart';
 import '../../../shared/widgets/primary_button.dart';
@@ -286,7 +287,11 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
     if (!mounted) return;
     // The caller (profile edit) awaits this token to complete its own update.
-    context.pop(verification.verificationToken);
+    if (context.canPop()) {
+      context.pop(verification.verificationToken);
+    } else {
+      context.go(AppRoutes.editProfile);
+    }
   }
 
   Future<void> _resend() async {
@@ -355,7 +360,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     final isBusy = _isVerifying || ref.watch(authControllerProvider).isBusy;
 
     return Scaffold(
-      appBar: AppBar(title: Text(args.purpose.screenTitle)),
+      appBar: AppPageHeader(title: Text(args.purpose.screenTitle)),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.pageGutter),
@@ -393,11 +398,12 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                   ),
                   children: [
                     TextSpan(
-                      // The verb has to follow the real transport. Saying
-                      // "emailed" about a text (or the reverse) sends the
-                      // customer to the wrong app to look for the code.
+                      // Name the actual transport so customers know where to
+                      // look for the code.
                       text: _challenge.wasEmailed
                           ? 'We emailed it to '
+                          : _challenge.deliveryChannel == 'whatsapp'
+                          ? 'We sent it by WhatsApp to '
                           : 'We sent it by SMS to ',
                     ),
                     TextSpan(

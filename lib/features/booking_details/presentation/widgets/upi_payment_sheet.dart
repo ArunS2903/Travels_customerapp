@@ -214,14 +214,14 @@ class _UpiPaymentSheetState extends ConsumerState<UpiPaymentSheet> {
           children: [
             const Text(
               'Amount to pay',
-              style: TextStyle(color: Colors.white70, fontSize: 12.5),
+              style: TextStyle(color: Colors.white70, fontSize: 11.5),
             ),
             const SizedBox(height: 4),
             Text(
               Formatters.money(intent.amount, symbol: intent.currencySymbol),
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 30,
+                fontSize: 26,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.6,
               ),
@@ -230,7 +230,7 @@ class _UpiPaymentSheetState extends ConsumerState<UpiPaymentSheet> {
             const Text(
               'Pay the full amount in one transaction. Part payments cannot be '
               'matched to this booking.',
-              style: TextStyle(color: Colors.white, fontSize: 12.5, height: 1.4),
+              style: TextStyle(color: Colors.white, fontSize: 11.5, height: 1.4),
             ),
           ],
         ),
@@ -238,11 +238,11 @@ class _UpiPaymentSheetState extends ConsumerState<UpiPaymentSheet> {
       const SizedBox(height: AppSpacing.lg),
 
       // --- Who it goes to --------------------------------------------------
-      _DetailRow(
+      if (intent.payeeName.isNotEmpty) _DetailRow(
         label: 'Paying to',
         value: intent.payeeName,
       ),
-      _DetailRow(
+      if (intent.payeeVpa.isNotEmpty) _DetailRow(
         label: 'UPI ID',
         value: intent.payeeVpa,
         onCopy: () => _copyVpa(intent.payeeVpa),

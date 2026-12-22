@@ -133,7 +133,7 @@ class VehicleCategoryStrip extends ConsumerWidget {
                       style: theme.textTheme.titleSmall?.copyWith(
                         color: appColors.homeNavy,
                         fontWeight: FontWeight.w800,
-                        fontSize: 15,
+                        fontSize: 13.5,
                       ),
                     ),
                     Text(

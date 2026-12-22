@@ -47,6 +47,7 @@ class Formatters {
 
   static final DateFormat _dayMonth = DateFormat('d MMM');
   static final DateFormat _dayMonthYear = DateFormat('d MMM yyyy');
+  static final DateFormat _numericDayMonthYear = DateFormat('dd/MM/yyyy');
   static final DateFormat _time = DateFormat('h:mm a');
   static final DateFormat _full = DateFormat('d MMM yyyy, h:mm a');
   static final DateFormat _weekdayTime = DateFormat('EEE, d MMM, h:mm a');
@@ -56,6 +57,10 @@ class Formatters {
   static String time(DateTime? value) => value == null ? '--' : _time.format(value.toLocal());
 
   static String date(DateTime? value) => value == null ? '--' : _dayMonthYear.format(value.toLocal());
+
+  /// `11/12/2026` for editable `DD/MM/YYYY` date fields.
+  static String inputDate(DateTime? value) =>
+      value == null ? '' : _numericDayMonthYear.format(value.toLocal());
 
   static String scheduledAt(DateTime? value) =>
       value == null ? 'Now' : _weekdayTime.format(value.toLocal());

@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../config/app_config.dart';
 import '../storage/token_store.dart';
@@ -87,30 +88,54 @@ class _LogInterceptor extends Interceptor {
     return value;
   }
 
+  /// The request body, redacted, as a trailing log fragment.
+  ///
+  /// Returns an empty string for a bodyless request (every GET), so the line
+  /// ends at the URL instead of trailing a stray separator.
+  String _logBody(Object? data) {
+    if (data == null) return '';
+    final redacted = _redact(data);
+    final text = redacted.toString();
+    return text.isEmpty ? '' : ' $text';
+  }
+
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
-    // ignore: avoid_print
-    print('[$prefix] --> ${options.method} ${options.path} ${_redact(options.data) ?? ''}');
+    debugPrint(
+      '[$prefix] --> ${options.method} ${options.uri}'
+      '${_logBody(options.data)}',
+    );
     handler.next(options);
   }
 
   @override
   void onResponse(Response<dynamic> response, ResponseInterceptorHandler handler) {
-    // ignore: avoid_print
-    print(
+    debugPrint(
       '[$prefix] <-- ${response.statusCode} '
-      '${response.requestOptions.method} ${response.requestOptions.path}',
+      '${response.requestOptions.method} ${response.requestOptions.uri}',
     );
     handler.next(response);
   }
 
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
-    final code = err.response?.data is Map ? (err.response!.data as Map)['code'] : err.type.name;
-    // ignore: avoid_print
-    print(
+    // The server names the failure in its body; fall back to Dio's own
+    // classification for a timeout or a dropped connection, which has no body.
+    final code = (err.response?.data is Map
+            ? (err.response!.data as Map)['code']
+            : null) ??
+        err.type.name;
+    // A transport failure never reached the server: there is no status and no
+    // server code, and `unknown` on its own says nothing. The socket error
+    // underneath is the whole diagnosis - "No route to host" is a device on
+    // the wrong network, "CLEARTEXT not permitted" is a policy refusal, and
+    // "Connection refused" is a server that is not listening.
+    final cause = err.response == null
+        ? ' ${err.error ?? err.message ?? ''}'.trimRight()
+        : '';
+    debugPrint(
       '[$prefix] <-- ERROR ${err.response?.statusCode ?? '-'} '
-      '${err.requestOptions.method} ${err.requestOptions.path} ($code)',
+      '${err.requestOptions.method} ${err.requestOptions.uri} ($code)$cause',
     );
     handler.next(err);
   }

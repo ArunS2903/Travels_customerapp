@@ -28,7 +28,7 @@
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
     <application
-        android:label="PP Travels &amp; Cab"
+        android:label="PP Track"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:enableOnBackInvokedCallback="true">
@@ -57,24 +57,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
-
-        <!--
-            Google Maps SDK key.
-
-            Supplied by the MAPS_API_KEY Gradle property rather than written
-            here, so no key is committed. Set it in android/local.properties
-            (which is gitignored):
-
-                MAPS_API_KEY=AIza...
-
-            With no key the map tiles render blank; the app still runs. This
-            key must be restricted to this app's package name and SHA-1 in the
-            Google Cloud console, and must be different from the server-side
-            key in the backend's .env.
-        -->
-        <meta-data
-            android:name="com.google.android.geo.API_KEY"
-            android:value="${MAPS_API_KEY}" />
 
         <!-- Channel used for booking updates. Must match the channel id in
              lib/core/notifications/push_service.dart, or a push arriving while

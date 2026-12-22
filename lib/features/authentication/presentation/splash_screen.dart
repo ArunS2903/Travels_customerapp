@@ -33,17 +33,13 @@ class SplashScreen extends ConsumerWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               AppLogo(size: 92, showWordmark: true, wordmark: businessName),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                'Travel and cab booking, a few taps away',
-                style: theme.textTheme.bodySmall,
-                textAlign: TextAlign.center,
-              ),
               const SizedBox(height: AppSpacing.huge),
-              const SizedBox(
-                height: 26,
-                width: 26,
-                child: CircularProgressIndicator(strokeWidth: 2.4),
+              SizedBox(
+                width: 88,
+                child: LinearProgressIndicator(
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  color: theme.colorScheme.primary,
+                ),
               ),
             ],
           ),

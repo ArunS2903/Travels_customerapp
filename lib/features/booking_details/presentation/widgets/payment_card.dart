@@ -9,7 +9,6 @@ import '../../../../core/utils/formatters.dart';
 import '../../../../shared/widgets/feedback.dart';
 import '../../../../shared/widgets/primary_button.dart';
 import '../../../../shared/widgets/section_card.dart';
-import '../../../support/data/support_repository.dart';
 import '../../models/booking.dart';
 import '../../providers/booking_detail_providers.dart';
 
@@ -91,21 +90,19 @@ class _PaymentCardState extends ConsumerState<PaymentCard> {
     final booking = widget.booking;
     final payment = booking.payment;
 
-    final capabilities = ref.watch(serverCapabilitiesProvider).maybeWhen(
-          data: (value) => value,
-          orElse: () => ServerCapabilities.fallback,
-        );
-
-    final methodLabel =
-        capabilities.labelForPaymentMethod(booking.paymentMethod.apiValue);
+    final capabilities = ref.watch(serverCapabilitiesProvider).asData?.value;
+    final apiMethod = booking.paymentMethod.apiValue;
+    final methodLabel = capabilities?.labelForPaymentMethod(apiMethod) ?? apiMethod;
 
     final isOnline = booking.paymentMethod == PaymentMethod.gpay;
     final isVerified = payment?.isTruePayment ?? false;
     final isAwaiting = payment?.awaitingVerification ?? false;
+    final amount = payment?.amount ?? booking.displayFare;
 
-    final canPayOnline = isOnline &&
+    final canPayOnline = capabilities?.hasOnlinePayments == true && isOnline &&
         !isVerified &&
         !isAwaiting &&
+        booking.paymentStatus != PaymentStatus.unknown &&
         booking.paymentStatus != PaymentStatus.paid &&
         booking.paymentStatus != PaymentStatus.refunded &&
         booking.status != BookingStatus.cancelled;
@@ -120,11 +117,11 @@ class _PaymentCardState extends ConsumerState<PaymentCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          InfoRow(label: 'Method', value: methodLabel),
-          InfoRow(
+          if (booking.paymentMethod != PaymentMethod.unknown) InfoRow(label: 'Method', value: methodLabel),
+          if (amount != null) InfoRow(
             label: 'Amount',
             value: Formatters.money(
-              payment?.amount ?? booking.displayFare,
+              amount,
               symbol: booking.currencySymbol,
             ),
             emphasised: true,
@@ -170,20 +167,19 @@ class _PaymentCardState extends ConsumerState<PaymentCard> {
               isLoading: widget.isBusy,
               onPressed: widget.isBusy ? null : widget.onPayOnline,
             ),
-            if (capabilities.usesDirectUpi &&
-                (capabilities.upiPayeeVpa ?? '').isNotEmpty) ...[
+            if (capabilities?.usesDirectUpi == true &&
+                (capabilities?.upiPayeeVpa ?? '').isNotEmpty) ...[
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'Pays the full amount to ${capabilities.upiPayeeVpa} from any '
+                'Pays the full amount to ${capabilities?.upiPayeeVpa} from any '
                 'UPI app, in one transaction.',
                 style: theme.textTheme.labelSmall,
               ),
             ],
           ],
 
-          if (!isOnline &&
-              booking.paymentStatus != PaymentStatus.paid &&
-              booking.paymentStatus != PaymentStatus.refunded) ...[
+          if (booking.paymentMethod == PaymentMethod.cash &&
+              (booking.paymentStatus == PaymentStatus.unpaid || booking.paymentStatus == PaymentStatus.pending)) ...[
             const SizedBox(height: AppSpacing.md),
             _Notice(
               icon: Icons.payments_outlined,
@@ -238,6 +234,7 @@ class _PaymentBadge extends StatelessWidget {
       PaymentStatus.awaitingVerification => ('Checking', AppColors.info),
       PaymentStatus.failed => ('Failed', AppColors.danger),
       PaymentStatus.refunded => ('Refunded', AppColors.info),
+      PaymentStatus.unknown => ('Unknown', AppColors.info),
       _ => ('Unpaid', AppColors.warning),
     };
 

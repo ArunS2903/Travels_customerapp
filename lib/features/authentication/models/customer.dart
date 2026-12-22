@@ -20,7 +20,7 @@ class SavedAddress {
 
   factory SavedAddress.fromJson(Map<String, dynamic> json) => SavedAddress(
         id: json['id'] as String,
-        label: (json['label'] ?? 'Other') as String,
+        label: (json['label'] ?? '') as String,
         address: (json['address'] ?? '') as String,
         latitude: (json['latitude'] as num).toDouble(),
         longitude: (json['longitude'] as num).toDouble(),
@@ -41,24 +41,26 @@ class SavedAddress {
 
 class NotificationPreferences {
   const NotificationPreferences({
-    this.push = true,
-    this.email = true,
-    this.sms = true,
-    this.promotions = false,
+    this.push,
+    this.email,
+    this.sms,
+    this.promotions,
   });
 
-  final bool push;
-  final bool email;
-  final bool sms;
-  final bool promotions;
+  final bool? push;
+  final bool? email;
+  final bool? sms;
+  final bool? promotions;
+
+  bool get isEmpty => push == null && email == null && sms == null && promotions == null;
 
   factory NotificationPreferences.fromJson(Map<String, dynamic>? json) {
     if (json == null) return const NotificationPreferences();
     return NotificationPreferences(
-      push: json['push'] as bool? ?? true,
-      email: json['email'] as bool? ?? true,
-      sms: json['sms'] as bool? ?? true,
-      promotions: json['promotions'] as bool? ?? false,
+      push: json['push'] as bool?,
+      email: json['email'] as bool?,
+      sms: json['sms'] as bool?,
+      promotions: json['promotions'] as bool?,
     );
   }
 

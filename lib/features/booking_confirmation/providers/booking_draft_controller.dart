@@ -4,6 +4,7 @@ import '../../../core/constants/booking_status.dart';
 import '../../../shared/models/place.dart';
 import '../../booking_details/data/booking_repository.dart';
 import '../../fleet/models/fleet_vehicle.dart';
+import '../../location/data/service_area.dart';
 
 /// The booking being composed: the dates, where the car is going, which car,
 /// and how it is being paid for.
@@ -24,7 +25,7 @@ class BookingDraft {
     this.endAt,
     this.vehicle,
     this.quote,
-    this.paymentMethod = PaymentMethod.cash,
+    this.preferredPaymentMethod,
     this.specialInstructions,
     this.idempotencyKey,
     this.quotedAt,
@@ -48,7 +49,19 @@ class BookingDraft {
   /// car is free for it. The app never computes a total of its own.
   final HireQuote? quote;
 
-  final PaymentMethod paymentMethod;
+  final PaymentMethod? preferredPaymentMethod;
+
+  List<PaymentMethod> get offeredPaymentMethods => (quote?.paymentMethods ?? const <String>[])
+      .map(PaymentMethod.fromApi)
+      .where((method) => method.isOfferedForHire)
+      .toSet()
+      .toList();
+
+  PaymentMethod? get paymentMethod {
+    final offered = offeredPaymentMethods;
+    if (offered.contains(preferredPaymentMethod)) return preferredPaymentMethod;
+    return offered.firstOrNull;
+  }
   final String? specialInstructions;
 
   /// Generated once per booking attempt and reused across every retry, so a
@@ -84,7 +97,7 @@ class BookingDraft {
   /// Whether the confirmation screen has everything it needs. The quote must
   /// say the vehicle is still free - a stale "available" is not enough.
   bool get isReadyToConfirm =>
-      isReadyToSearch && vehicle != null && quote != null && quote!.isAvailable;
+      isReadyToSearch && vehicle != null && quote?.isAvailable == true && paymentMethod != null;
 
   /// Billable days, from the period. Shown while the customer picks dates,
   /// before any quote exists; the charged figure is always `quote.days`.
@@ -122,7 +135,7 @@ class BookingDraft {
         endAt: endAt ?? this.endAt,
         vehicle: clearVehicle ? null : (vehicle ?? this.vehicle),
         quote: clearVehicle ? null : (quote ?? this.quote),
-        paymentMethod: paymentMethod ?? this.paymentMethod,
+        preferredPaymentMethod: paymentMethod ?? preferredPaymentMethod,
         specialInstructions:
             clearInstructions ? null : (specialInstructions ?? this.specialInstructions),
         idempotencyKey: clearVehicle ? null : (idempotencyKey ?? this.idempotencyKey),
@@ -145,12 +158,16 @@ class BookingDraftController extends StateNotifier<BookingDraft> {
 
   void clearDestination() => state = state.copyWith(clearDestination: true);
 
-  void swapPickupAndDestination() {
+  bool swapPickupAndDestination() {
     final pickup = state.pickup;
     final destination = state.destination;
-    if (pickup == null || destination == null) return;
+    if (pickup == null || destination == null) return false;
+    if (!ServiceArea.isWithinRamanathapuramDistrict(destination)) {
+      return false;
+    }
 
     state = state.copyWith(pickup: destination, destination: pickup);
+    return true;
   }
 
   /// Sets the hire period.
@@ -160,6 +177,11 @@ class BookingDraftController extends StateNotifier<BookingDraft> {
   /// and carrying the selection across a date change would let the customer
   /// reach the confirmation screen holding a booking the server will refuse.
   void setPeriod({required DateTime startAt, required DateTime endAt}) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final startDay = DateTime(startAt.year, startAt.month, startAt.day);
+    if (startDay.isBefore(today)) return;
+
     final sameDates = state.startAt == startAt && state.endAt == endAt;
     if (sameDates) return;
 
@@ -168,7 +190,7 @@ class BookingDraftController extends StateNotifier<BookingDraft> {
       destination: state.destination,
       startAt: startAt,
       endAt: endAt,
-      paymentMethod: state.paymentMethod,
+      preferredPaymentMethod: state.preferredPaymentMethod,
       specialInstructions: state.specialInstructions,
     );
   }
@@ -183,8 +205,17 @@ class BookingDraftController extends StateNotifier<BookingDraft> {
 
   /// Ensures start and return dates default to today when not yet set.
   void ensureDefaultTodayPeriod({DateTime? now}) {
-    if (state.startAt != null && state.endAt != null) return;
     final current = now ?? DateTime.now();
+    final today = DateTime(current.year, current.month, current.day);
+    if (state.startAt != null && state.endAt != null) {
+      final startDay = DateTime(
+        state.startAt!.year,
+        state.startAt!.month,
+        state.startAt!.day,
+      );
+      if (!startDay.isBefore(today)) return;
+    }
+
     final nineAm = DateTime(current.year, current.month, current.day, 9);
     final minStart = current.add(const Duration(minutes: 30));
     final start = nineAm.isAfter(minStart) ? nineAm : minStart;
@@ -194,6 +225,11 @@ class BookingDraftController extends StateNotifier<BookingDraft> {
 
   /// Moves the start date, keeping same-day or multi-day span intact.
   void setStartDate(DateTime startAt) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final targetStartDay = DateTime(startAt.year, startAt.month, startAt.day);
+    if (targetStartDay.isBefore(today)) return;
+
     final previousStart = state.startAt;
     final previousEnd = state.endAt;
 
@@ -280,9 +316,12 @@ class BookingDraftController extends StateNotifier<BookingDraft> {
   }
 
   /// Called after a booking is successfully created, so the next one starts
-  /// clean while the pickup (usually the customer's current location) is kept.
-  void reset({bool keepPickup = true}) {
-    state = BookingDraft(pickup: keepPickup ? state.pickup : null);
+  /// clean while the selected pickup and drop-off locations are kept.
+  void reset({bool keepPickup = true, bool keepDestination = true}) {
+    state = BookingDraft(
+      pickup: keepPickup ? state.pickup : null,
+      destination: keepDestination ? state.destination : null,
+    );
   }
 }
 

@@ -210,7 +210,8 @@ enum PaymentMethod {
   cash('Cash', Icons.payments_outlined),
   upi('UPI', Icons.qr_code_rounded),
   card('Card', Icons.credit_card_rounded),
-  wallet('Wallet', Icons.account_balance_wallet_outlined);
+  wallet('Wallet', Icons.account_balance_wallet_outlined),
+  unknown('Unknown', Icons.help_outline_rounded);
 
   const PaymentMethod(this.apiValue, this.icon);
 
@@ -243,6 +244,8 @@ enum PaymentMethod {
         return 'Card';
       case wallet:
         return 'Wallet';
+      case unknown:
+        return 'Unknown';
     }
   }
 
@@ -257,6 +260,7 @@ enum PaymentMethod {
       case upi:
       case card:
       case wallet:
+      case unknown:
         return 'Recorded on this booking.';
     }
   }
@@ -265,7 +269,7 @@ enum PaymentMethod {
       PaymentMethod.values.firstWhere(
         (method) =>
             method.apiValue.toLowerCase() == (value ?? '').toLowerCase(),
-        orElse: () => PaymentMethod.cash,
+        orElse: () => PaymentMethod.unknown,
       );
 }
 
@@ -280,7 +284,8 @@ enum PaymentStatus {
 
   paid('Paid'),
   failed('Failed'),
-  refunded('Refunded');
+  refunded('Refunded'),
+  unknown('Unknown');
 
   const PaymentStatus(this.apiValue);
 
@@ -295,7 +300,7 @@ enum PaymentStatus {
       PaymentStatus.values.firstWhere(
         (status) =>
             status.apiValue.toLowerCase() == (value ?? '').toLowerCase(),
-        orElse: () => PaymentStatus.unpaid,
+        orElse: () => PaymentStatus.unknown,
       );
 
   Color get color {
@@ -307,6 +312,7 @@ enum PaymentStatus {
       case refunded:
         return AppColors.info;
       case awaitingVerification:
+      case unknown:
         return AppColors.info;
       case unpaid:
       case pending:

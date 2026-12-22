@@ -8,20 +8,6 @@ plugins {
 }
 
 /**
- * Local, uncommitted configuration.
- *
- * `local.properties` holds the Maps SDK key and, optionally, release signing
- * details. It is gitignored by the Flutter template, which is exactly why
- * secrets belong here rather than in the manifest or this file.
- */
-val localProperties = Properties().apply {
-    val file = rootProject.file("local.properties")
-    if (file.exists()) {
-        FileInputStream(file).use { load(it) }
-    }
-}
-
-/**
  * Release signing, read from key.properties if present.
  *
  * Absent (the normal case for a developer checkout) the release build falls
@@ -39,7 +25,7 @@ val hasReleaseKeystore = keystoreProperties.getProperty("storeFile") != null
 
 android {
     namespace = "com.yourtaxi.customer_app"
-    compileSdk = 36
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -62,11 +48,6 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-
-        // Substituted into AndroidManifest.xml. Empty when unset, which leaves
-        // the map blank but keeps the build working.
-        manifestPlaceholders["MAPS_API_KEY"] =
-            localProperties.getProperty("MAPS_API_KEY") ?: ""
     }
 
     signingConfigs {

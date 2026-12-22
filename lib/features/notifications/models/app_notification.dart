@@ -27,7 +27,7 @@ class AppNotification {
   final String title;
   final String body;
   final bool isRead;
-  final DateTime createdAt;
+  final DateTime? createdAt;
 
   /// Set for anything about a booking; used to deep-link on tap.
   final String? bookingId;
@@ -37,11 +37,11 @@ class AppNotification {
 
   factory AppNotification.fromJson(Map<String, dynamic> json) => AppNotification(
         id: json['id'] as String,
-        type: (json['type'] ?? 'account') as String,
+        type: (json['type'] ?? '') as String,
         title: (json['title'] ?? '') as String,
         body: (json['body'] ?? '') as String,
         isRead: json['isRead'] as bool? ?? false,
-        createdAt: DateTime.tryParse((json['createdAt'] ?? '') as String) ?? DateTime.now(),
+        createdAt: DateTime.tryParse((json['createdAt'] ?? '') as String),
         bookingId: json['bookingId'] as String?,
         data: json['data'] is Map ? Map<String, dynamic>.from(json['data'] as Map) : const {},
         readAt: json['readAt'] is String ? DateTime.tryParse(json['readAt'] as String) : null,

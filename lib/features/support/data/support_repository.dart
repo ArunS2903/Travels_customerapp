@@ -10,11 +10,30 @@ class SupportRepository {
 
   /// The official contact details. Unauthenticated, so the support screen works
   /// before sign-in.
+  ///
+  /// This never fails. A customer opens support because something has gone
+  /// wrong with their trip, and answering them with a retry button instead of a
+  /// phone number compounds it - so a request that does not come back leaves
+  /// [BusinessContact.fallback] on the screen, which is the operator's own
+  /// published number and address.
+  ///
+  /// The trade is deliberate and narrow: the details shown offline are the ones
+  /// compiled into the build rather than the operator's latest. They are the
+  /// same desk, and a stale number a customer can dial beats a live one they
+  /// cannot see. Once the admin record is filled in, the served values win every
+  /// field they carry.
   Future<BusinessContact> fetchBusinessContact() async {
-    final data = await _client.get(ApiEndpoints.businessContact);
-    return BusinessContact.fromJson(
-      Map<String, dynamic>.from(data['businessContact'] as Map),
-    );
+    try {
+      final data = await _client.get(ApiEndpoints.businessContact);
+      return BusinessContact.fromJson(
+        Map<String, dynamic>.from(data['businessContact'] as Map),
+      );
+    } on Object {
+      // 404 BUSINESS_CONTACT_NOT_CONFIGURED is the expected answer today; a
+      // dead connection or a malformed body gets the same treatment, because
+      // the customer's need is identical in all three.
+      return BusinessContact.fallback();
+    }
   }
 
   /// Which optional integrations this deployment has, plus the enum
@@ -120,39 +139,18 @@ class ServerCapabilities {
       paymentNeedsVerification: features['paymentNeedsVerification'] as bool? ?? false,
       upiPayeeVpa: upi['vpa'] as String?,
       upiPayeeName: upi['name'] as String?,
-      paymentMethods: _stringList(json['paymentMethods'], fallback: const ['Cash']),
+      paymentMethods: _stringList(json['paymentMethods']),
       cancellationReasons: _stringList(json['cancellationReasons']),
       otpLength: (otp['length'] as num?)?.toInt() ?? 6,
       otpResendCooldownSeconds: (otp['resendCooldownSeconds'] as num?)?.toInt() ?? 30,
       smsOtp: features['smsOtp'] as bool? ?? false,
       routeAccurateDistances: features['routeAccurateDistances'] as bool? ?? false,
       pushNotifications: features['pushNotifications'] as bool? ?? false,
-      scheduledBookings: features['scheduledBookings'] as bool? ?? true,
+      scheduledBookings: features['scheduledBookings'] as bool? ?? false,
     );
   }
 
-  /// Used before the config call returns, and if it fails. Deliberately
-  /// pessimistic about optional features.
-  static const ServerCapabilities fallback = ServerCapabilities(
-    paymentMethods: ['Cash'],
-    cancellationReasons: [
-      'Driver is taking too long',
-      'Booked by mistake',
-      'Found another ride',
-      'Plans changed',
-      'Wrong pickup location',
-      'Other',
-    ],
-    otpLength: 6,
-    otpResendCooldownSeconds: 30,
-    smsOtp: false,
-    routeAccurateDistances: false,
-    pushNotifications: false,
-    scheduledBookings: true,
-  );
-
-  static List<String> _stringList(Object? raw, {List<String> fallback = const []}) {
-    if (raw is List && raw.isNotEmpty) return raw.map((item) => '$item').toList();
-    return fallback;
-  }
+  static List<String> _stringList(Object? raw) => raw is List
+      ? raw.whereType<String>().where((value) => value.trim().isNotEmpty).toList()
+      : const [];
 }
